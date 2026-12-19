@@ -38,7 +38,8 @@ Tecnología: Vite, Three.js y Web Audio. Sin servidor ni cuentas.
 3. El golpe suena en el mismo toque: el audio se dispara en `pointerdown`.
 4. Sacudir da un golpe por cada ida y cada vuelta; el celular quieto no suena.
 5. La guacharaca suena mientras el dedo se mueve y calla cuando se detiene.
-6. El instrumento cabe entero entre el título y el carrusel en una pantalla de 375 × 812.
+6. El instrumento cabe entero entre el título y el carrusel en una pantalla de 375 × 812,
+   y también con el celular acostado (812 × 375).
 7. Funciona sin conexión después de la primera carga completa.
 
 Estado de cada criterio: ver `CHANGELOG.md`.

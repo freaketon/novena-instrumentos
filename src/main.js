@@ -56,9 +56,8 @@ function select(id, { instant = false } = {}) {
   current?.leave?.();
   current = inst;
   for (const i of instruments) i.button.setAttribute('aria-pressed', String(i === inst));
-  inst.button.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
-  // la flautica reserva sitio para sus notas
-  stage.margin = inst.pads ? { top: 0.15, bottom: 0.42 } : { top: 0.17, bottom: 0.19 };
+  inst.button.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', inline: sideways.matches ? 'nearest' : 'center', block: sideways.matches ? 'center' : 'nearest' });
+  stage.margin = marginFor(inst);
   stage.show(inst);
   buildPads(inst);
   const top = $('#top');
@@ -70,6 +69,18 @@ function select(id, { instant = false } = {}) {
   }, instant ? 0 : 160);
   if (audio.ctx) audio.loadGroups(inst.sounds);
   try { localStorage.setItem('novena:instrumento', inst.id); } catch {}
+}
+
+// Celular acostado: el carrusel pasa al costado y el título se compacta.
+const sideways = window.matchMedia('(orientation: landscape) and (max-height: 540px)');
+function marginFor(inst) {
+  // la flautica reserva sitio para sus notas
+  if (sideways.matches) return inst.pads ? { top: 0.16, bottom: 0.3 } : { top: 0.18, bottom: 0.05 };
+  return inst.pads ? { top: 0.15, bottom: 0.42 } : { top: 0.17, bottom: 0.19 };
+}
+function relayout() {
+  if (current) stage.margin = marginFor(current);
+  stage.resize();
 }
 
 function hintOf(inst) {
@@ -180,22 +191,36 @@ go.addEventListener('click', async () => {
   app.motion = await motion;
   $('#hint').textContent = hintOf(current);
   $('#start').classList.add('gone');
+  keepAwake();
   // el resto se carga al fondo para que cambiar de instrumento sea inmediato
   app.ready = Promise.allSettled(ALL_FILES.map((n) => audio.load(n))).then((r) => {
     app.failed = r.filter((x) => x.status === 'rejected').length;
+    saveOffline();
     return app.failed;
   });
 });
+// sacudir no cuenta como toque: sin esto la pantalla se apaga a mitad del villancico
+let wake = null;
+async function keepAwake() {
+  if (!('wakeLock' in navigator) || wake || document.hidden) return;
+  try {
+    wake = await navigator.wakeLock.request('screen');
+    wake.addEventListener('release', () => { wake = null; });
+  } catch {}
+}
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume();
+  if (document.hidden) return;
+  if (audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume();
+  if ($('#start').classList.contains('gone')) keepAwake();
 });
 
 let saved = null;
 try { saved = localStorage.getItem('novena:instrumento'); } catch {}
 select(saved || instruments[0].id, { instant: true });
 
-window.addEventListener('resize', () => stage.resize());
-window.visualViewport?.addEventListener('resize', () => stage.resize());
+window.addEventListener('resize', relayout);
+window.visualViewport?.addEventListener('resize', relayout);
+sideways.addEventListener?.('change', relayout);
 
 let last = performance.now();
 function loop(now) {
@@ -208,5 +233,19 @@ requestAnimationFrame(loop);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {});
+}
+
+// La primera visita carga todo antes de que exista el caché: aquí se le entrega la lista
+// completa para que la app abra sin conexión desde la segunda vez.
+async function saveOffline() {
+  if (!('serviceWorker' in navigator) || !import.meta.env.PROD) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const here = location.origin;
+    const urls = new Set([location.href.split('#')[0].split('?')[0]]);
+    for (const e of performance.getEntriesByType('resource')) if (e.name.startsWith(here)) urls.add(e.name);
+    for (const l of document.querySelectorAll('link[rel="manifest"], link[rel="apple-touch-icon"], link[rel="icon"]')) urls.add(l.href);
+    reg.active?.postMessage({ cache: [...urls] });
+  } catch {}
 }
 

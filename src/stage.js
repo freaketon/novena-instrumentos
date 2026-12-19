@@ -150,7 +150,7 @@ export class Stage {
       m.quaternion.copy(this.camera.quaternion);
     }
     m.renderOrder = 10;
-    m.userData = { age: 0, size };
+    m.userData = { born: performance.now(), size };
     this.scene.add(m);
     this.ripples.push(m);
   }
@@ -159,8 +159,8 @@ export class Stage {
     this.current?.update?.(dt, t);
     for (let i = this.ripples.length - 1; i >= 0; i--) {
       const m = this.ripples[i];
-      m.userData.age += dt;
-      const k = m.userData.age / 0.42;
+      // por reloj y no por cuadros: en un celular lento la onda igual desaparece a tiempo
+      const k = (performance.now() - m.userData.born) / 420;
       const s = m.userData.size * (0.25 + 0.75 * (1 - Math.pow(1 - Math.min(k, 1), 3)));
       m.scale.setScalar(s);
       m.material.opacity = 0.7 * Math.pow(Math.max(0, 1 - k), 1.5);
