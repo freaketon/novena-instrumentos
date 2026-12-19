@@ -101,7 +101,7 @@ export function caja({ audio, stage, M, buzz }) {
   // aro metálico que tensa el cuero y aro de abajo donde amarra la cuerda
   tilt.add(ring(Rt + 0.015, 0.038, M.iron, 'borde', H + 0.01));
   tilt.add(ring(Rt * 0.8 + Rb * 0.2 + 0.055, 0.03, M.iron, 'casco', -H * 0.35));
-  tilt.add(lacing(Rt + 0.045, H - 0.02, Rt * 0.8 + Rb * 0.2 + 0.075, -H * 0.33, 7, 0.02, M.rope));
+  tilt.add(lacing(Rt + 0.045, H - 0.02, Rt * 0.8 + Rb * 0.2 + 0.075, -H * 0.33, 7, 0.014, M.rope));
   for (let i = 0; i < 7; i++) { // cuñas de madera que afinan
     const a = ((i + 0.5) / 7) * Math.PI * 2, r = Rt * 0.8 + Rb * 0.2 + 0.08;
     const w = mesh(new THREE.BoxGeometry(0.09, 0.2, 0.06), M.woodDark, 'casco');
