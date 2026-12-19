@@ -1,0 +1,136 @@
+// Lógica pura de gestos, sin DOM, para poder probarla.
+
+/**
+ * Detecta sacudidas a partir de muestras del acelerómetro.
+ * Dispara un golpe por cada cambio de dirección, como una maraca real:
+ * las semillas chocan una vez al ir y otra al volver.
+ */
+export class ShakeDetector {
+  constructor({ threshold = 7, refractoryMs = 55, maxAccel = 32 } = {}) {
+    this.threshold = threshold;
+    this.refractoryMs = refractoryMs;
+    this.maxAccel = maxAccel;
+    this.gravity = [0, 0, 0];
+    this.lastDir = [0, 0, 0];
+    this.lastFire = -Infinity;
+    this.armed = true;
+    this.flip = 1;
+  }
+
+  /**
+   * @param {{x:number,y:number,z:number}} a aceleración en m/s²
+   * @param {number} t tiempo en ms
+   * @param {boolean} includesGravity si la muestra trae la gravedad sumada
+   * @returns {null | {intensity:number, dir:1|-1}}
+   */
+  feed(a, t, includesGravity = false) {
+    let x = a.x || 0, y = a.y || 0, z = a.z || 0;
+    if (includesGravity) {
+      // filtro paso bajo para estimar la gravedad y restarla
+      const k = 0.9;
+      if (!this.primed) { this.gravity = [x, y, z]; this.primed = true; } // sin esto, el primer dato suena solo
+      this.gravity[0] = k * this.gravity[0] + (1 - k) * x;
+      this.gravity[1] = k * this.gravity[1] + (1 - k) * y;
+      this.gravity[2] = k * this.gravity[2] + (1 - k) * z;
+      x -= this.gravity[0]; y -= this.gravity[1]; z -= this.gravity[2];
+    }
+    const mag = Math.hypot(x, y, z);
+    if (mag < this.threshold * 0.6) this.armed = true;
+    if (mag < this.threshold) return null;
+    if (t - this.lastFire < this.refractoryMs) return null;
+
+    const dot = x * this.lastDir[0] + y * this.lastDir[1] + z * this.lastDir[2];
+    const reversed = dot < 0;
+    if (!this.armed && !reversed) return null;
+
+    this.armed = false;
+    this.lastFire = t;
+    this.lastDir = [x / mag, y / mag, z / mag];
+    if (reversed) this.flip = -this.flip;
+    const intensity = Math.min(1, (mag - this.threshold) / (this.maxAccel - this.threshold));
+    return { intensity: 0.35 + 0.65 * intensity, dir: this.flip };
+  }
+}
+
+/**
+ * Sigue un dedo que raspa a lo largo de un eje (guacharaca).
+ * Entrega velocidad suavizada, cambios de dirección y surcos cruzados.
+ */
+export class ScrapeTracker {
+  constructor({ ridge = 12, maxSpeed = 2200 } = {}) {
+    this.ridge = ridge;       // px entre surcos
+    this.maxSpeed = maxSpeed; // px/s que cuenta como raspado a fondo
+    this.reset();
+  }
+
+  reset() {
+    this.pos = null;
+    this.t = 0;
+    this.speed = 0;
+    this.dir = 0;
+    this.acc = 0;
+  }
+
+  /**
+   * @param {number} pos posición a lo largo del eje, en px
+   * @param {number} t tiempo en ms
+   * @returns {{speed:number, level:number, dir:number, reversed:boolean, ridges:number}}
+   */
+  move(pos, t) {
+    if (this.pos === null) {
+      this.pos = pos; this.t = t;
+      return { speed: 0, level: 0, dir: 0, reversed: false, ridges: 0 };
+    }
+    const d = pos - this.pos;
+    const dt = Math.max(1, t - this.t);
+    this.pos = pos; this.t = t;
+    const inst = Math.abs(d) / dt * 1000;
+    this.speed = this.speed * 0.6 + inst * 0.4;
+
+    const dir = Math.abs(d) < 0.5 ? this.dir : Math.sign(d);
+    const reversed = this.dir !== 0 && dir !== 0 && dir !== this.dir;
+    const started = this.dir === 0 && dir !== 0;
+    if (reversed) this.acc = 0;
+    this.dir = dir;
+
+    this.acc += Math.abs(d);
+    const ridges = Math.floor(this.acc / this.ridge);
+    this.acc -= ridges * this.ridge;
+
+    return {
+      speed: this.speed,
+      level: Math.min(1, this.speed / this.maxSpeed),
+      dir,
+      reversed: reversed || started,
+      ridges,
+    };
+  }
+
+  /** El dedo se quedó quieto: la velocidad cae. */
+  idle(t) {
+    if (t - this.t > 60) this.speed *= 0.5;
+    return Math.min(1, this.speed / this.maxSpeed);
+  }
+}
+
+/** Resorte amortiguado para animar golpes. */
+export class Spring {
+  constructor(stiffness = 220, damping = 14) {
+    this.k = stiffness; this.c = damping;
+    this.x = 0; this.v = 0; this.target = 0;
+  }
+  kick(v) { this.v += v; }
+  step(dt) {
+    const steps = Math.max(1, Math.ceil(dt / 0.008));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      const a = -this.k * (this.x - this.target) - this.c * this.v;
+      this.v += a * h;
+      this.x += this.v * h;
+    }
+    return this.x;
+  }
+}
+
+/** Semitonos -> factor de velocidad de reproducción. */
+export const semis = (n) => Math.pow(2, n / 12);
