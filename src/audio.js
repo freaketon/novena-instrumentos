@@ -55,12 +55,17 @@ export class AudioEngine {
       // En iPhone, que suene aunque el botón de silencio esté puesto.
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     }
-    if (this.ctx.state !== 'running') this.ctx.resume();
+    this.wake();
     // un búfer mudo termina de despertar el audio en iOS
     const s = this.ctx.createBufferSource();
     s.buffer = this.ctx.createBuffer(1, 1, 22050);
     s.connect(this.ctx.destination);
     s.start(0);
+  }
+
+  /** Despierta el audio si el sistema lo pausó (llamada, bloqueo, alarma). */
+  wake() {
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
   #room(seconds) {
@@ -88,7 +93,9 @@ export class AudioEngine {
       .then((buffer) => {
         this.buffers.set(name, { buffer, offset: onsetOf(buffer) });
         this.pending.delete(name);
-      });
+      })
+      // si falla (mala señal), que el próximo intento vuelva a pedirlo
+      .catch((err) => { this.pending.delete(name); throw err; });
     this.pending.set(name, p);
     return p;
   }
@@ -115,6 +122,8 @@ export class AudioEngine {
    */
   play(group, o = {}) {
     if (!this.ctx) return null;
+    // con el audio pausado los golpes se acumularían y sonarían todos juntos al volver
+    if (this.ctx.state !== 'running') { this.wake(); return null; }
     const name = this.#pick(group);
     if (!name) return null;
     const { buffer, offset } = this.buffers.get(name);

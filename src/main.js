@@ -57,9 +57,9 @@ function select(id, { instant = false } = {}) {
   current = inst;
   for (const i of instruments) i.button.setAttribute('aria-pressed', String(i === inst));
   inst.button.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', inline: sideways.matches ? 'nearest' : 'center', block: sideways.matches ? 'center' : 'nearest' });
+  buildPads(inst);
   stage.margin = marginFor(inst);
   stage.show(inst);
-  buildPads(inst);
   const top = $('#top');
   top.classList.add('swap');
   setTimeout(() => {
@@ -67,16 +67,22 @@ function select(id, { instant = false } = {}) {
     $('#hint').textContent = hintOf(inst);
     top.classList.remove('swap');
   }, instant ? 0 : 160);
-  if (audio.ctx) audio.loadGroups(inst.sounds);
+  if (audio.ctx) audio.loadGroups(inst.sounds).catch(() => {});
   try { localStorage.setItem('novena:instrumento', inst.id); } catch {}
 }
 
 // Celular acostado: el carrusel pasa al costado y el título se compacta.
 const sideways = window.matchMedia('(orientation: landscape) and (max-height: 540px)');
 function marginFor(inst) {
-  // la flautica reserva sitio para sus notas
-  if (sideways.matches) return inst.pads ? { top: 0.16, bottom: 0.3 } : { top: 0.18, bottom: 0.05 };
-  return inst.pads ? { top: 0.15, bottom: 0.42 } : { top: 0.17, bottom: 0.19 };
+  // Se mide el espacio libre real entre el título y el carrusel (o las notas de la flautica):
+  // cada celular tiene otra altura y otros bordes seguros.
+  const H = canvas.clientHeight || window.innerHeight;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const top = clamp($('#top').getBoundingClientRect().bottom / H + 0.02, 0.1, 0.34);
+  let bottom = 0.05;
+  if (inst.pads) bottom = (H - pads.getBoundingClientRect().top) / H + (sideways.matches ? 0.05 : 0.06);
+  else if (!sideways.matches) bottom = (H - rail.getBoundingClientRect().top) / H + 0.045;
+  return { top, bottom: clamp(bottom, 0.05, 0.5) };
 }
 function relayout() {
   if (current) stage.margin = marginFor(current);
@@ -111,6 +117,8 @@ const held = new Map();
 canvas.addEventListener('pointerdown', (e) => {
   if (!current || !audio.ctx) return;
   e.preventDefault();
+  // la guacharaca sigue un solo dedo: dos a la vez se pisan
+  if (current.dragMove && drags.size) return;
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   const hit = stage.pick(e.clientX, e.clientY);
   const info = {
@@ -126,8 +134,9 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (!drags.has(e.pointerId) || !current?.dragMove) return;
   // en celulares llegan varias muestras por cuadro: se usan todas
-  const list = e.getCoalescedEvents?.() ?? [];
-  for (const c of list.length ? list : [e]) current.dragMove({ x: c.clientX, y: c.clientY, t: c.timeStamp || e.timeStamp });
+  const got = e.getCoalescedEvents?.() ?? [];
+  const list = got.length ? got : [e];
+  list.forEach((c, i) => current.dragMove({ x: c.clientX, y: c.clientY, t: c.timeStamp || e.timeStamp, last: i === list.length - 1 }));
 });
 const endDrag = (e) => {
   if (held.has(e.pointerId)) { current?.release?.(held.get(e.pointerId)); held.delete(e.pointerId); }
@@ -135,6 +144,21 @@ const endDrag = (e) => {
 };
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('lostpointercapture', endDrag);
+
+// Si el sistema se traga el final del toque (notificación, llamada, cambio de app),
+// nada debe quedar sonando ni apagado.
+function letGo() {
+  current?.leave?.();
+  held.clear(); drags.clear();
+  pads.querySelectorAll('.on').forEach((b) => b.classList.remove('on'));
+}
+window.addEventListener('pagehide', letGo);
+window.addEventListener('blur', letGo);
+// El audio solo se puede despertar dentro de un toque; soltar el dedo cuenta, apoyarlo no.
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) {
+  document.addEventListener(ev, () => audio.wake(), { capture: true, passive: true });
+}
 
 // no hacer zoom ni menús mientras se toca
 for (const ev of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) {
@@ -193,7 +217,12 @@ go.addEventListener('click', async () => {
   $('#start').classList.add('gone');
   keepAwake();
   // el resto se carga al fondo para que cambiar de instrumento sea inmediato
-  app.ready = Promise.allSettled(ALL_FILES.map((n) => audio.load(n))).then((r) => {
+  // de a pocos, para no competir con el instrumento que ya está sonando
+  const queue = [...ALL_FILES], results = [];
+  const worker = async () => {
+    for (let n; (n = queue.shift());) results.push(await audio.load(n).then(() => ({ status: 'fulfilled' }), () => ({ status: 'rejected' })));
+  };
+  app.ready = Promise.all(Array.from({ length: 6 }, worker)).then(() => results).then((r) => {
     app.failed = r.filter((x) => x.status === 'rejected').length;
     saveOffline();
     return app.failed;
@@ -209,8 +238,8 @@ async function keepAwake() {
   } catch {}
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
-  if (audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume();
+  if (document.hidden) { letGo(); return; }
+  audio.wake();
   if ($('#start').classList.contains('gone')) keepAwake();
 });
 
@@ -221,6 +250,7 @@ select(saved || instruments[0].id, { instant: true });
 window.addEventListener('resize', relayout);
 window.visualViewport?.addEventListener('resize', relayout);
 sideways.addEventListener?.('change', relayout);
+document.fonts?.ready.then(relayout);
 
 let last = performance.now();
 function loop(now) {
@@ -242,7 +272,8 @@ async function saveOffline() {
   try {
     const reg = await navigator.serviceWorker.ready;
     const here = location.origin;
-    const urls = new Set([location.href.split('#')[0].split('?')[0]]);
+    // la app instalada abre en './', aunque la primera visita haya sido por otra ruta
+    const urls = new Set([location.href.split('#')[0].split('?')[0], new URL('./', location.href).href]);
     for (const e of performance.getEntriesByType('resource')) if (e.name.startsWith(here)) urls.add(e.name);
     for (const l of document.querySelectorAll('link[rel="manifest"], link[rel="apple-touch-icon"], link[rel="icon"]')) urls.add(l.href);
     reg.active?.postMessage({ cache: [...urls] });

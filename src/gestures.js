@@ -26,8 +26,11 @@ export class ShakeDetector {
   feed(a, t, includesGravity = false) {
     let x = a.x || 0, y = a.y || 0, z = a.z || 0;
     if (includesGravity) {
-      // filtro paso bajo para estimar la gravedad y restarla
-      const k = 0.9;
+      // filtro paso bajo para estimar la gravedad y restarla; por tiempo y no por muestra,
+      // porque cada celular entrega el sensor a un ritmo distinto
+      const dt = Math.min(200, Math.max(1, t - (this.lastT ?? t - 16.7)));
+      this.lastT = t;
+      const k = Math.exp(-dt / 160);
       if (!this.primed) { this.gravity = [x, y, z]; this.primed = true; } // sin esto, el primer dato suena solo
       this.gravity[0] = k * this.gravity[0] + (1 - k) * x;
       this.gravity[1] = k * this.gravity[1] + (1 - k) * y;

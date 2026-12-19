@@ -1,5 +1,8 @@
 // Guarda la app y los sonidos para que funcione sin conexión después de la primera visita.
 const CACHE = 'novena-v1';
+const HOME = new URL('./', self.registration.scope).href;
+// ignoreVary: los archivos son estáticos y algunos servidores mandan Vary: Origin
+const LOOSE = { ignoreVary: true };
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
@@ -11,33 +14,41 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   const isPage = req.mode === 'navigate';
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    // ignoreVary: los archivos son estáticos y algunos servidores mandan Vary: Origin
-    const hit = await cache.match(req, { ignoreSearch: isPage, ignoreVary: true });
-    const fresh = fetch(req).then((res) => {
-      if (res.ok) cache.put(req, res.clone());
+    const hit = (await cache.match(req, { ...LOOSE, ignoreSearch: isPage }))
+      || (isPage ? await cache.match(HOME, LOOSE) : undefined);
+    const fresh = fetch(req).then(async (res) => {
+      // solo respuestas completas y propias; una parcial (206) no se puede guardar
+      if (res.status === 200 && res.type === 'basic') await cache.put(req, res.clone()).catch(() => {});
       return res;
     });
-    // la página siempre intenta la red primero; lo demás sale del caché
-    if (isPage) return fresh.catch(() => hit);
-    if (hit) { fresh.catch(() => {}); return hit; }
-    return fresh;
+    e.waitUntil(fresh.catch(() => {})); // que el guardado termine aunque ya se haya respondido
+    if (isPage) {
+      // la página intenta la red primero para recibir arreglos, pero con mala señal
+      // no se queda esperando: a los 3 s abre la copia guardada
+      if (!hit) return fresh;
+      return Promise.race([fresh.catch(() => hit), wait(3000).then(() => hit)]);
+    }
+    return hit || fresh; // lo demás sale del caché y se refresca al fondo
   })());
 });
 
-// la página entrega la lista de lo que ya cargó para guardarlo todo de una vez
+// La página entrega la lista de lo que ya cargó: se guarda lo que falte y se borra
+// lo que ya no se usa (versiones viejas del código), para que el caché no crezca.
 self.addEventListener('message', (e) => {
-  const urls = e.data && e.data.cache;
-  if (!Array.isArray(urls)) return;
+  const list = e.data && e.data.cache;
+  if (!Array.isArray(list)) return;
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await Promise.allSettled(urls
-      .filter((u) => new URL(u, location.href).origin === location.origin)
-      .map(async (u) => { if (!(await cache.match(u, { ignoreVary: true }))) await cache.add(u); }));
+    const urls = new Set(list.map((u) => new URL(u, HOME).href).filter((u) => new URL(u).origin === location.origin));
+    await Promise.allSettled([...urls].map(async (u) => { if (!(await cache.match(u, LOOSE))) await cache.add(u); }));
+    for (const req of await cache.keys()) if (!urls.has(req.url)) await cache.delete(req);
   })());
 });

@@ -73,11 +73,11 @@ export function guacharaca({ audio, stage, M, buzz }) {
       buzz(6);
     },
     dragMove(p) {
-      aim(p.x, p.y);
+      if (p.last !== false) aim(p.x, p.y); // una sola búsqueda por cuadro
       const r = tracker.move(p.y, p.t);
       lastMove = p.t;
       level = r.level;
-      if (r.reversed && level > 0.02) {
+      if ((r.reversed || !voice) && level > 0.02) {
         // cada cambio de dirección es un raspado nuevo
         voice?.stop(0.04);
         voice = audio.play('guiro_largo', { gain: 0.0001, loop: true, offset: Math.random() * 0.12, wet: 0.7, humanize: 0.04 });
@@ -272,7 +272,14 @@ export function flautica({ audio, M, buzz }) {
   ];
   // las grabaciones no vienen igual de fuertes (medido en LUFS): se emparejan aquí
   const LEVEL = { flauta_C5: 0.52, flauta_E5: 1.2, flauta_A5: 0.95, flauta_C6: 0.46 };
-  const voices = new Map();
+  const voices = new Map(); // nota -> { v, timer }
+  const silence = (i, release) => {
+    const cur = voices.get(i);
+    if (!cur) return;
+    clearTimeout(cur.timer);
+    cur.v.stop(release);
+    voices.delete(i);
+  };
   const bob = new Spring(260, 12);
   const show = () => {
     const top = Math.max(-1, ...voices.keys());
@@ -286,17 +293,23 @@ export function flautica({ audio, M, buzz }) {
     pads: notes.map(([label], i) => ({ label, sub: i === 7 ? 'agudo' : '' })),
     padDown(i) {
       const [, sample, st] = notes[i];
-      voices.get(i)?.stop(0.03);
-      const v = audio.play(sample, { gain: 0.42 * LEVEL[sample], rate: semis(st), humanize: 0, wet: 1.3, offset: 0.03 });
-      if (v) voices.set(i, v);
+      const rate = semis(st), gain = 0.42 * LEVEL[sample];
+      silence(i, 0.03);
+      // La grabación dura 3,2 s. Para sostener la nota, antes de que se acabe entra otra
+      // toma desde la parte estable y se cruzan.
+      const blow = (first) => {
+        const v = audio.play(sample, { gain: first ? gain : 0.0001, rate, humanize: 0, wet: 1.3, offset: first ? 0.03 : 0.6 });
+        if (!v) return;
+        if (!first) v.gain.setTargetAtTime(gain, v.ctx.currentTime, 0.07);
+        voices.get(i)?.v.stop(0.3);
+        voices.set(i, { v, timer: setTimeout(() => blow(false), (first ? 2200 : 1700) / rate) });
+      };
+      blow(true);
       bob.kick(2.2); show(); buzz(5);
     },
-    padUp(i) {
-      voices.get(i)?.stop(0.1);
-      voices.delete(i); show();
-    },
+    padUp(i) { silence(i, 0.1); show(); },
     hit() { /* la flauta se toca con las notas */ },
-    leave() { voices.forEach((v) => v.stop(0.05)); voices.clear(); show(); },
+    leave() { [...voices.keys()].forEach((i) => silence(i, 0.05)); show(); },
     update(dt, t) {
       tilt.position.y = -1.2 + bob.step(dt) * 0.02 + Math.sin(t * 1.2) * 0.012;
     },

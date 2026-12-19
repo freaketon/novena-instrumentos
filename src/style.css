@@ -62,7 +62,8 @@ html, body {
   line-height: 1; letter-spacing: -0.015em; font-variation-settings: 'opsz' 144;
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.45);
 }
-#hint { margin: 8px auto 0; max-width: 30ch; font-size: 14px; line-height: 1.35; color: rgba(247, 238, 219, 0.72); }
+/* alto fijo de dos renglones: el encuadre no salta al cambiar de instrumento */
+#hint { margin: 8px auto 0; max-width: 30ch; min-height: 2.7em; font-size: 14px; line-height: 1.35; color: rgba(247, 238, 219, 0.72); }
 #name, #hint { transition: opacity 0.22s ease, transform 0.22s ease; }
 .swap #name, .swap #hint { opacity: 0; transform: translateY(6px); }
 
@@ -153,7 +154,7 @@ html, body {
   #top { right: var(--rail); padding: calc(var(--safe-t) + 10px) 16px 0 calc(var(--safe-l) + 16px); }
   #top .eyebrow { display: none; }
   #name { margin: 0; font-size: 30px; }
-  #hint { margin-top: 3px; max-width: none; font-size: 12.5px; }
+  #hint { margin-top: 3px; max-width: none; min-height: 0; font-size: 12.5px; }
   #rail {
     left: auto; top: 0; width: var(--rail); flex-direction: column; align-items: center; gap: 8px;
     overflow-x: hidden; overflow-y: auto; touch-action: pan-y; scroll-snap-type: y proximity;

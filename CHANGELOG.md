@@ -29,6 +29,36 @@ Corregido durante la revisión:
 - La pantalla se habría apagado al sacudir sin tocar: se pide mantenerla encendida.
 - El caché ya no borra cachés de otras páginas del mismo dominio.
 
+Revisión independiente del código (otro modelo, solo lectura), 2026-12-19. Corregido:
+
+- Un sonido que fallaba al cargar no se podía volver a pedir sin recargar la página.
+- Tras una llamada, alarma o bloqueo el audio no volvía con los toques. Ahora cualquier
+  toque lo despierta y los golpes dados en pausa no se acumulan.
+- El primer raspado de la guacharaca podía quedar mudo. Dos dedos a la vez la rompían.
+- Si el sistema se tragaba el final de un toque, podían quedar notas o el raspado sonando.
+- Una nota sostenida de la flautica se cortaba a los 3,2 s. Ahora se sostiene.
+- Caché: ya no crece con cada versión, la página guardada abre a los 3 s con mala señal,
+  y la app instalada abre sin conexión aunque la primera visita haya sido por otra ruta.
+- Los sonidos se cargan de a seis y no los 84 a la vez.
+- El encuadre se mide contra el título y el carrusel reales en vez de porcentajes fijos.
+- El filtro de gravedad de la sacudida ya no depende del ritmo del sensor.
+
+Validación de estas correcciones, copia final en Edge sin interfaz: cinco tamaños
+(375 × 812, 320 × 568, 360 × 560, 390 × 844 y 812 × 375) con los once instrumentos dentro
+del área libre; guacharaca, flautica, pausa de audio y uso sin conexión; sin errores de consola.
+
+Hallazgos de la revisión que quedan abiertos:
+
+- iPhone anterior a iOS 16.4: con el botón de silencio puesto no sonará.
+- Sacudida: un golpe seco aislado (dejar el celular en la mesa) puede sonar una vez, y
+  caminar con el celular en la mano puede disparar golpes. La fuerza de la sacudida cambia
+  poco el volumen. Se ajusta con un celular real.
+- Guacharaca: el raspado largo repite un tramo corto de grabación; puede oírse la unión.
+- Arranque y batería en Android de gama baja: once miniaturas en 3D al abrir, y la escena
+  se dibuja a toda velocidad aunque nadie toque. Sin plan B si el celular no tiene WebGL.
+- En iPhone la app instalada no comparte el caché de Safari: para usarla sin conexión hay
+  que abrirla instalada una vez con internet y esperar a que cargue.
+
 Pendiente, solo se puede comprobar en celulares reales:
 
 - Sensación de la sacudida con el sensor de verdad (exige HTTPS).
