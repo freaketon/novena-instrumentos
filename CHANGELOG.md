@@ -1,5 +1,49 @@
 # Cambios
 
+## 2026-12-19: flauta para tocar con los dedos y nuevo diseño
+
+Pedido del dueño tras abrir el enlace: tocar la flauta agarrando el celular como una flauta,
+menos verde y más oscuro, otra tipografía, un aire místico, y que no sea solo de la novena
+sino «mis instrumentos de la fiesta».
+
+Qué cambió:
+
+- **Flautica.** Ya no tiene botones de nota. La flauta 3D llena la pantalla a lo largo,
+  parada o acostada, con ocho huecos en línea y el nombre de la nota junto a cada uno. Un
+  dedo en cualquier punto de la franja de un hueco lo tapa. Es de una sola voz. Mientras se
+  toca, el título y el carrusel se guardan detrás del botón «Instrumentos», para que un dedo
+  del agarre no cambie de instrumento. Se descartó la digitación real por combinaciones:
+  habría que aprenderla y el iPhone solo sigue cinco dedos.
+- **Diseño.** Fondo casi negro con cielo violeta, estrellas y un círculo dorado detrás del
+  instrumento. Tipografías Cinzel (títulos) y Outfit (textos) en lugar de Fraunces. Carrusel
+  de medallones redondos. El contraluz verde de la escena pasó a violeta.
+- **Nombre.** «Mis instrumentos de La Fiesta» en la portada, el título de la página y el
+  manifiesto. La dirección y el repositorio no cambian.
+- **Sacudida.** Botón «Activar sacudida» en maracas, pandereta y cascabeles cuando el celular
+  no dio el permiso de movimiento al entrar.
+- **Versión visible.** La portada muestra fecha y hora de la compilación (hora de Colombia).
+- El manifiesto ya no fija la pantalla en vertical, para poder tocar la flauta acostada con
+  la app instalada.
+
+Validación (Edge por Playwright sobre la copia compilada, 2026-12-19):
+
+- `npm test`: 20 de 20, con cinco pruebas nuevas de la lógica de la flauta.
+- Flauta con toques reales de varios dedos (CDP): los ocho huecos dan su nota también lejos
+  del tubo, el segundo dedo manda, deslizar cambia de nota, cuatro dedos a la vez no dan
+  acorde, un toque cancelado deja silencio, la nota se sostiene más de 4 s y perder el foco
+  la apaga. Levantar solo el segundo dedo se probó con eventos de puntero: CDP no lo emula.
+- Separación entre huecos: 81 px en 375 × 812, 84 px en 390 × 844, 82 px en 812 × 375 y
+  55 px en pantallas de 560 px de alto.
+- Los otros diez instrumentos siguen cabiendo y sonando en los cinco tamaños. Recarga sin
+  conexión: 84 sonidos. Sin errores de consola.
+- Botón de sacudida: aparece con el permiso negado, no aparece en los tambores y se quita al
+  concederlo (permiso simulado).
+
+Sin comprobar: todo lo que exige un celular real. La comodidad de los dedos sobre los huecos,
+los gestos de varios dedos del sistema en Android y el reintento del permiso en iPhone.
+
+Publicación: sin publicar. Está en la rama `flauta-y-diseno`, a la espera de aprobación.
+
 ## 2026-12-19: primer prototipo
 
 Qué: app web instalable con once instrumentos en 3D, sonidos reales (VSCO-2 CE, CC0),

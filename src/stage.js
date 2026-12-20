@@ -32,9 +32,9 @@ export class Stage {
     key.shadow.radius = 7;
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.02;
-    // contraluces de color: rojo y verde navideños, muy sutiles
+    // contraluces de color: ámbar y violeta, muy sutiles
     const rimA = new THREE.DirectionalLight('#ff7a5c', 1.4); rimA.position.set(5, 2.5, -4);
-    const rimB = new THREE.DirectionalLight('#7dffc0', 0.8); rimB.position.set(-5, 1.5, -4);
+    const rimB = new THREE.DirectionalLight('#9a86ff', 1.0); rimB.position.set(-5, 1.5, -4);
     const fill = new THREE.HemisphereLight('#fff6e6', '#2a1a12', 0.35);
     this.scene.add(key, rimA, rimB, fill);
 
@@ -51,7 +51,7 @@ export class Stage {
     this.ray = new THREE.Raycaster();
     this.current = null;
     this.fit = { radius: 1.5, center: new THREE.Vector3() };
-    this.margin = { top: 0.16, bottom: 0.2 };
+    this.margin = { top: 0.16, bottom: 0.2, left: 0, right: 0 };
     this.resize();
   }
 
@@ -60,6 +60,11 @@ export class Stage {
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    // un instrumento que se acomoda a la pantalla (la flauta) cambia de postura y de medida
+    if (this.current?.layout) {
+      this.current.layout(this.camera.aspect);
+      this.measure(this.current);
+    }
     this.frame();
   }
 
@@ -68,6 +73,7 @@ export class Stage {
     this.holder.clear();
     this.current = instrument;
     this.holder.add(instrument.group);
+    instrument.layout?.(this.camera.aspect);
     this.measure(instrument);
     this.frame();
   }
@@ -75,12 +81,14 @@ export class Stage {
   measure(instrument) {
     instrument.group.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(instrument.group);
-    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    // `view` deja encuadrar solo una parte: la flauta llena la pantalla con sus huecos
+    const seen = instrument.view?.() || box;
+    const sphere = seen.getBoundingSphere(new THREE.Sphere());
     this.fit = {
       box,
       center: sphere.center.clone(),
       radius: instrument.radius || sphere.radius,
-      size: box.getSize(new THREE.Vector3()),
+      size: seen.getSize(new THREE.Vector3()),
     };
     this.floor.position.y = box.min.y - 0.02;
   }
@@ -89,19 +97,23 @@ export class Stage {
     const { fit, camera } = this;
     if (!fit.size) return;
     // el instrumento debe caber en el área libre entre el título y el carrusel
-    const usableV = 1 - this.margin.top - this.margin.bottom;
+    const m = this.margin, left = m.left || 0, right = m.right || 0;
+    const usableV = 1 - m.top - m.bottom, usableH = 1 - left - right;
+    const pad = this.current?.pad;
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const tanV = Math.tan(vfov / 2);
     const tanH = tanV * camera.aspect;
-    const halfH = fit.size.y / 2 * 1.12, halfW = Math.max(fit.size.x, fit.size.z * 0.7) / 2 * 1.14;
-    const dist = Math.max(halfH / (tanV * usableV), halfW / tanH) + fit.size.z / 2;
+    const halfH = fit.size.y / 2 * (pad ?? 1.12), halfW = Math.max(fit.size.x, fit.size.z * 0.7) / 2 * (pad ?? 1.14);
+    const dist = Math.max(halfH / (tanV * usableV), halfW / (tanH * usableH)) + fit.size.z / 2;
     const elev = THREE.MathUtils.degToRad(this.current?.elevation ?? 16);
-    const shift = (this.margin.bottom - this.margin.top) * dist * tanV; // sube el centro para dejar sitio al carrusel
+    const shift = (m.bottom - m.top) * dist * tanV; // sube el centro para dejar sitio al carrusel
     const target = fit.center.clone();
     target.y -= shift;
+    target.x += (right - left) * dist * tanH;
     camera.position.set(target.x, target.y + Math.sin(elev) * dist, target.z + Math.cos(elev) * dist);
     camera.lookAt(target);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true); // `project` se usa antes del siguiente cuadro
     this.key.target.position.copy(fit.center);
     this.key.target.updateMatrixWorld();
   }
@@ -180,6 +192,7 @@ export class Stage {
     this.holder.clear();
     this.holder.add(instrument.group);
     this.current = instrument;
+    instrument.layout?.(null); // postura de vitrina
     this.margin = { top: 0.02, bottom: 0.02 };
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(size, size, false);

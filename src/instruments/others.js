@@ -1,6 +1,6 @@
 // Guacharaca, triángulo, claves y flautica.
 import * as THREE from 'three';
-import { Spring, ScrapeTracker, semis } from '../gestures.js';
+import { Spring, ScrapeTracker, semis, pickHole, Fingering } from '../gestures.js';
 import { lathe, smooth, mesh, ring, cylinderBetween } from '../parts.js';
 
 export function guacharaca({ audio, stage, M, buzz }) {
@@ -223,95 +223,157 @@ export function claves({ audio, stage, M, buzz }) {
   };
 }
 
-export function flautica({ audio, M, buzz }) {
+export function flautica({ audio, stage, M, buzz, ui }) {
   const group = new THREE.Group();
   const tilt = new THREE.Group();
   group.add(tilt);
+  // Flauta dulce: pie, cuerpo largo con ocho huecos y cabeza con la ventana.
+  const LEN = 4.08, N = 8, PITCH = 0.36;
+  const holeY = (i) => 0.62 + i * PITCH + (i > 3 ? 0.14 : 0); // espacio entre las dos manos
+  const radiusAt = (y) => 0.172 + (y - 0.6) / 2.86 * 0.018;
   const profile = [
-    [0.0, 0.0], [0.14, 0.0], [0.178, 0.03], [0.17, 0.1], [0.132, 0.24], [0.13, 0.32],
-    [0.158, 0.35], [0.158, 0.41], [0.128, 0.44],
-    [0.124, 0.6], [0.14, 1.95],
-    [0.168, 1.98], [0.172, 2.04], [0.172, 2.14], [0.15, 2.18],
-    [0.152, 2.3], [0.15, 2.62], [0.13, 2.82], [0.105, 3.0], [0.085, 3.04], [0.0, 3.04],
+    [0.0, 0.0], [0.19, 0.0], [0.236, 0.03], [0.226, 0.1], [0.186, 0.24], [0.18, 0.32],
+    [0.21, 0.35], [0.21, 0.41], [0.178, 0.44],
+    [0.172, 0.6], [0.19, 3.46],
+    [0.222, 3.49], [0.228, 3.53], [0.228, 3.6], [0.2, 3.64],
+    [0.202, 3.72], [0.2, 3.84], [0.172, 3.95], [0.14, 4.04], [0.112, 4.07], [0.0, 4.08],
   ];
-  tilt.add(lathe(profile, M.woodHoney, { zone: 'flauta', seg: 48 }));
+  tilt.add(lathe(profile, M.woodHoney, { zone: 'flauta', seg: 56 }));
   // anillos de marfil en las uniones
-  tilt.add(lathe([[0.16, 0.345], [0.166, 0.36], [0.166, 0.4], [0.16, 0.415]], M.ivory, { seg: 48 }));
-  tilt.add(lathe([[0.172, 1.99], [0.18, 2.02], [0.18, 2.12], [0.172, 2.15]], M.ivory, { seg: 48 }));
-  tilt.add(lathe([[0.108, 2.98], [0.092, 3.03], [0.0, 3.045]], M.ivory, { seg: 32 }));
+  tilt.add(lathe([[0.212, 0.345], [0.219, 0.36], [0.219, 0.4], [0.212, 0.415]], M.ivory, { seg: 56 }));
+  tilt.add(lathe([[0.228, 3.5], [0.237, 3.525], [0.237, 3.605], [0.228, 3.63]], M.ivory, { seg: 56 }));
+  tilt.add(lathe([[0.146, 4.025], [0.118, 4.07], [0.0, 4.086]], M.ivory, { seg: 32 }));
   // ventana por donde corta el aire
-  const win = mesh(new THREE.BoxGeometry(0.1, 0.13, 0.04), M.black);
-  win.position.set(0, 2.52, 0.136);
+  const win = mesh(new THREE.BoxGeometry(0.13, 0.15, 0.05), M.black);
+  win.position.set(0, 3.76, 0.182);
   tilt.add(win);
-  const lip = mesh(new THREE.BoxGeometry(0.1, 0.05, 0.03), M.ivory);
-  lip.position.set(0, 2.43, 0.138); lip.rotation.x = -0.5;
+  const lip = mesh(new THREE.BoxGeometry(0.13, 0.055, 0.035), M.ivory);
+  lip.position.set(0, 3.665, 0.186); lip.rotation.x = -0.5;
   tilt.add(lip);
 
-  const holes = [];
-  const holeGeo = new THREE.CircleGeometry(0.036, 24);
-  const fillGeo = new THREE.SphereGeometry(0.05, 20, 14);
-  const glow = new THREE.MeshStandardMaterial({ color: '#f0c558', emissive: '#f0a030', emissiveIntensity: 1.4, roughness: 0.4 });
-  for (let i = 0; i < 7; i++) {
-    const y = 0.72 + i * 0.165 + (i > 3 ? 0.06 : 0);
-    const r = 0.124 + (y - 0.6) / 1.35 * 0.016;
-    const hole = mesh(holeGeo, M.black);
-    hole.position.set(0, y, r + 0.002);
-    const fill = mesh(fillGeo, glow);
-    fill.position.set(0, y, r + 0.005); fill.scale.z = 0.45; fill.visible = false;
-    tilt.add(hole, fill);
-    holes.push(fill);
+  // Los huecos siguen la curva del tubo: un disco plano se vería flotando. Van en anillos
+  // concéntricos porque un disco de un solo abanico queda recto y la madera se asoma.
+  const wrap = (geo, R) => {
+    const pos = geo.attributes.position;
+    for (let k = 0; k < pos.count; k++) pos.setZ(k, Math.sqrt(R * R - pos.getX(k) ** 2) - R);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  // mate: un hueco no refleja la luz del cuarto
+  const dark = new THREE.MeshBasicMaterial({ color: '#0b0705' });
+  const glow = new THREE.MeshBasicMaterial({ color: '#ffd28a', toneMapped: false });
+  const fills = [];
+  for (let i = 0; i < N; i++) {
+    const y = holeY(i), r = radiusAt(y);
+    const rim = mesh(wrap(new THREE.RingGeometry(0.064, 0.086, 40, 3), r), M.woodDark);
+    rim.position.set(0, y, r + 0.003);
+    const hole = mesh(wrap(new THREE.RingGeometry(0.0005, 0.068, 40, 8), r), dark);
+    hole.position.set(0, y, r + 0.004);
+    const fill = mesh(wrap(new THREE.RingGeometry(0.0005, 0.084, 40, 8), r), glow);
+    fill.position.set(0, y, r + 0.007); fill.visible = false;
+    for (const m of [rim, hole, fill]) { m.castShadow = false; tilt.add(m); }
+    fills.push(fill);
   }
-  tilt.position.set(0.95, -1.2, 0);
-  tilt.rotation.z = 0.62;
-  tilt.rotation.y = -0.15;
 
-  // do mayor, de do5 a do6: alcanza para los villancicos
+  // Tres posturas: de vitrina para la miniatura, parada o acostada para tocar.
+  let playing = false, geom = null;
+  const layout = (aspect) => {
+    playing = aspect != null;
+    if (!playing) tilt.rotation.set(0, -0.15, 0.62);
+    else if (aspect > 1) tilt.rotation.set(0, 0, -Math.PI / 2); // boquilla a la derecha: graves a la izquierda
+    else tilt.rotation.set(0, 0, 0);                             // boquilla arriba, como una flauta dulce
+    tilt.position.copy(new THREE.Vector3(0, LEN / 2, 0).applyEuler(tilt.rotation)).negate();
+    geom = null;
+  };
+  layout(null);
+  const world = (x, y, z = 0) => tilt.localToWorld(new THREE.Vector3(x, y, z));
+  const screen = (i, dx = 0) => stage.project(world(dx, holeY(i), radiusAt(holeY(i))));
+
+  // do mayor, de do5 a do6: alcanza para los villancicos. El hueco 0 es el más lejano a la boquilla.
   const notes = [
     ['Do', 'flauta_C5', 0], ['Re', 'flauta_C5', 2], ['Mi', 'flauta_E5', 0], ['Fa', 'flauta_E5', 1],
     ['Sol', 'flauta_A5', -2], ['La', 'flauta_A5', 0], ['Si', 'flauta_A5', 2], ['Do', 'flauta_C6', 0],
   ];
   // las grabaciones no vienen igual de fuertes (medido en LUFS): se emparejan aquí
   const LEVEL = { flauta_C5: 0.52, flauta_E5: 1.2, flauta_A5: 0.95, flauta_C6: 0.46 };
-  const voices = new Map(); // nota -> { v, timer }
-  const silence = (i, release) => {
-    const cur = voices.get(i);
-    if (!cur) return;
-    clearTimeout(cur.timer);
-    cur.v.stop(release);
-    voices.delete(i);
+
+  // Un dedo en cualquier punto de la franja de un hueco lo tapa: se mide a lo largo de la flauta.
+  const holeAt = (x, y, prev) => {
+    if (!geom) {
+      tilt.updateWorldMatrix(true, false);
+      const a = screen(0), b = screen(N - 1);
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+      const along = (p) => (p.x - a.x) * u.x + (p.y - a.y) * u.y;
+      geom = { along, centers: notes.map((_, i) => along(screen(i))) };
+    }
+    return pickHole(geom.along({ x, y }), geom.centers, prev);
   };
-  const bob = new Spring(260, 12);
-  const show = () => {
-    const top = Math.max(-1, ...voices.keys());
-    // cada nota más aguda destapa un hueco desde abajo
-    holes.forEach((f, i) => { f.visible = top >= 0 && i >= top; });
+
+  const fingers = new Fingering();
+  let cur = null; // { hole, v, timer }
+  const light = (hole) => {
+    fills.forEach((f, i) => { f.visible = i === hole; });
+    ui.mark(hole);
+  };
+  // tongued: nota nueva con su ataque. Si no, entra ligada desde la parte estable del sonido.
+  const sound = (hole, tongued) => {
+    if (hole === (cur?.hole ?? -1)) return;
+    if (cur) { clearTimeout(cur.timer); cur.v?.stop(tongued ? 0.04 : 0.09); }
+    cur = null;
+    light(hole);
+    if (hole < 0) return;
+    const [, sample, st] = notes[hole];
+    const rate = semis(st), gain = 0.42 * LEVEL[sample];
+    const me = cur = { hole, v: null, timer: 0 };
+    // La grabación dura 3,2 s. Para sostener la nota, antes de que se acabe entra otra
+    // toma desde la parte estable y se cruzan.
+    const blow = (attack, fade) => {
+      if (cur !== me) return;
+      const v = audio.play(sample, { gain: attack ? gain : 0.0001, rate, humanize: 0, wet: 1.3, offset: attack ? 0.03 : 0.6 });
+      if (!v) { cur = null; light(-1); return; }
+      if (!attack) v.gain.setTargetAtTime(gain, v.ctx.currentTime, fade);
+      me.v?.stop(0.3);
+      me.v = v;
+      me.timer = setTimeout(() => blow(false, 0.07), (attack ? 2200 : 1700) / rate);
+    };
+    blow(tongued, 0.025);
   };
 
   return {
-    id: 'flautica', name: 'Flautica', short: 'Flauta', hint: 'Mantén presionada cada nota',
-    group, sounds: ['flauta_C5', 'flauta_E5', 'flauta_A5', 'flauta_C6'], defaultZone: 'flauta', elevation: 4,
-    pads: notes.map(([label], i) => ({ label, sub: i === 7 ? 'agudo' : '' })),
-    padDown(i) {
-      const [, sample, st] = notes[i];
-      const rate = semis(st), gain = 0.42 * LEVEL[sample];
-      silence(i, 0.03);
-      // La grabación dura 3,2 s. Para sostener la nota, antes de que se acabe entra otra
-      // toma desde la parte estable y se cruzan.
-      const blow = (first) => {
-        const v = audio.play(sample, { gain: first ? gain : 0.0001, rate, humanize: 0, wet: 1.3, offset: first ? 0.03 : 0.6 });
-        if (!v) return;
-        if (!first) v.gain.setTargetAtTime(gain, v.ctx.currentTime, 0.07);
-        voices.get(i)?.v.stop(0.3);
-        voices.set(i, { v, timer: setTimeout(() => blow(false), (first ? 2200 : 1700) / rate) });
-      };
-      blow(true);
-      bob.kick(2.2); show(); buzz(5);
+    id: 'flautica', name: 'Flautica', short: 'Flauta', hint: 'Cada hueco es una nota. Tapa uno y suena',
+    group, sounds: ['flauta_C5', 'flauta_E5', 'flauta_A5', 'flauta_C6'], defaultZone: 'flauta', elevation: 3,
+    full: true, // ocupa toda la pantalla: sin título ni carrusel mientras se toca
+    get pad() { return playing ? 1 : undefined; },
+    layout,
+    view() {
+      if (!playing) return null;
+      tilt.updateWorldMatrix(true, false);
+      const lo = holeY(0) - PITCH * 0.6, hi = 3.86; // del último hueco a la ventana de la boquilla
+      return new THREE.Box3().setFromPoints([world(-0.5, lo, -0.2), world(0.5, lo, 0.2), world(-0.5, hi, -0.2), world(0.5, hi, 0.2)]);
     },
-    padUp(i) { silence(i, 0.1); show(); },
-    hit() { /* la flauta se toca con las notas */ },
-    leave() { [...voices.keys()].forEach((i) => silence(i, 0.05)); show(); },
-    update(dt, t) {
-      tilt.position.y = -1.2 + bob.step(dt) * 0.02 + Math.sin(t * 1.2) * 0.012;
+    marks() {
+      tilt.updateWorldMatrix(true, false);
+      return notes.map(([label], i) => ({ ...screen(i, 0.44), label, sub: i === N - 1 ? 'agudo' : '' }));
     },
+    touchDown(id, x, y) {
+      const h = holeAt(x, y, -1);
+      if (h < 0) return;
+      sound(fingers.down(id, h), true);
+      buzz(5);
+    },
+    touchMove(id, x, y) {
+      const prev = fingers.holeOf(id);
+      if (prev < 0) return;
+      const h = holeAt(x, y, prev);
+      if (h !== prev) sound(fingers.move(id, h), false);
+    },
+    touchUp(id) { sound(fingers.up(id), false); },
+    hit() { /* la flauta se toca con los huecos */ },
+    // para pruebas: dónde queda cada hueco en la pantalla
+    holes() { tilt.updateWorldMatrix(true, false); return notes.map((_, i) => screen(i)); },
+    get sounding() { return cur?.hole ?? -1; },
+    leave() { fingers.clear(); sound(-1, false); },
+    update() {},
   };
 }

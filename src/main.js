@@ -10,23 +10,46 @@ const canvas = $('#stage');
 const stage = new Stage(canvas);
 const audio = new AudioEngine(import.meta.env.BASE_URL + 'sounds/');
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch {} };
-const ctx = { audio, stage, M: materials(), buzz };
+// ayudas en pantalla que un instrumento puede encender (las notas de la flauta)
+const ui = { mark() {} };
+const ctx = { audio, stage, M: materials(), buzz, ui };
 
-// ---------- fondo: luces de navidad desenfocadas ----------
+// ---------- fondo: noche con velas, estrellas y un círculo dorado ----------
 {
   const bg = $('#bg');
-  const colors = ['#f0c558', '#ff5a4d', '#2fd08a', '#ffd9a0', '#f0c558', '#ff8c6b'];
   let s = 7;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 22; i++) {
+  const colors = ['#e6c27a', '#ffb36b', '#8a6bff', '#e6c27a', '#c9a2ff', '#ff8f7a'];
+  for (let i = 0; i < 12; i++) { // luces lejanas, desenfocadas
     const el = document.createElement('i');
-    const size = 26 + r() * 90;
-    const y = r() < 0.5 ? r() * 30 : 62 + r() * 38; // arriba y abajo, deja limpio el centro
+    el.className = 'orb';
+    const size = 30 + r() * 100;
+    const y = r() < 0.5 ? r() * 28 : 66 + r() * 34; // arriba y abajo, deja limpio el centro
     el.style.cssText = `left:${r() * 100}%;top:${y}%;width:${size}px;height:${size}px;margin:-${size / 2}px;` +
-      `--c:${colors[i % colors.length]};--o:${0.16 + r() * 0.3};--blur:${6 + r() * 16}px;` +
-      `--d:${10 + r() * 14}s;--g:${3 + r() * 5}s;--dx:${(r() - 0.5) * 40}px;--dy:${(r() - 0.5) * 40}px;`;
+      `--c:${colors[i % colors.length]};--o:${0.08 + r() * 0.16};--blur:${10 + r() * 18}px;` +
+      `--d:${12 + r() * 14}s;--g:${4 + r() * 5}s;--dx:${(r() - 0.5) * 40}px;--dy:${(r() - 0.5) * 40}px;`;
     bg.appendChild(el);
   }
+  for (let i = 0; i < 54; i++) { // estrellas
+    const el = document.createElement('i');
+    el.className = 'star';
+    const size = 1 + r() * 1.8;
+    el.style.cssText = `left:${r() * 100}%;top:${r() * 100}%;width:${size}px;height:${size}px;` +
+      `--o:${0.25 + r() * 0.6};--g:${2.4 + r() * 5}s;animation-delay:-${r() * 6}s;`;
+    bg.appendChild(el);
+  }
+  // círculo de constelación detrás del instrumento
+  const ticks = Array.from({ length: 72 }, (_, i) => {
+    const a = (i / 72) * Math.PI * 2, long = i % 6 === 0, r0 = long ? 86.5 : 89.5;
+    return `<line x1="${(Math.cos(a) * r0).toFixed(2)}" y1="${(Math.sin(a) * r0).toFixed(2)}" x2="${(Math.cos(a) * 92).toFixed(2)}" y2="${(Math.sin(a) * 92).toFixed(2)}"/>`;
+  }).join('');
+  const gems = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    return `<path transform="translate(${(Math.cos(a) * 74).toFixed(2)} ${(Math.sin(a) * 74).toFixed(2)})" d="M0 -2.6 L0.7 -0.7 L2.6 0 L0.7 0.7 L0 2.6 L-0.7 0.7 L-2.6 0 L-0.7 -0.7 Z"/>`;
+  }).join('');
+  $('#halo').innerHTML =
+    `<svg viewBox="-100 -100 200 200"><g class="slow"><circle r="96"/><circle r="92"/>${ticks}</g>` +
+    `<g class="back"><circle r="74" class="dash"/>${gems}</g><circle r="58" class="faint"/></svg>`;
 }
 
 // acceso para pruebas
@@ -37,7 +60,7 @@ const app = window.novena = { stage, audio, select, onMotion, get current() { re
 const instruments = FACTORIES.map((f) => f(ctx));
 app.instruments = instruments;
 const rail = $('#rail');
-const pads = $('#pads');
+const marksEl = $('#marks');
 
 for (const inst of instruments) {
   const b = document.createElement('button');
@@ -56,15 +79,20 @@ function select(id, { instant = false } = {}) {
   current?.leave?.();
   current = inst;
   for (const i of instruments) i.button.setAttribute('aria-pressed', String(i === inst));
+  touches.clear();
   inst.button.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', inline: sideways.matches ? 'nearest' : 'center', block: sideways.matches ? 'center' : 'nearest' });
-  buildPads(inst);
+  // la flauta se toca a pantalla completa: el título y el carrusel se guardan
+  document.body.classList.toggle('full', !!inst.full);
+  document.body.classList.remove('menu');
   stage.margin = marginFor(inst);
   stage.show(inst);
+  relayout();
   const top = $('#top');
   top.classList.add('swap');
   setTimeout(() => {
     $('#name').textContent = inst.name;
     $('#hint').textContent = hintOf(inst);
+    motionUi();
     top.classList.remove('swap');
   }, instant ? 0 : 160);
   if (audio.ctx) audio.loadGroups(inst.sounds).catch(() => {});
@@ -74,49 +102,61 @@ function select(id, { instant = false } = {}) {
 // Celular acostado: el carrusel pasa al costado y el título se compacta.
 const sideways = window.matchMedia('(orientation: landscape) and (max-height: 540px)');
 function marginFor(inst) {
-  // Se mide el espacio libre real entre el título y el carrusel (o las notas de la flautica):
-  // cada celular tiene otra altura y otros bordes seguros.
-  const H = canvas.clientHeight || window.innerHeight;
+  // Se mide el espacio libre real entre el título y el carrusel: cada celular tiene otra
+  // altura y otros bordes seguros.
+  const H = canvas.clientHeight || window.innerHeight, W = canvas.clientWidth || window.innerWidth;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  const top = clamp($('#top').getBoundingClientRect().bottom / H + 0.02, 0.1, 0.34);
+  if (inst.full) {
+    const cs = getComputedStyle($('#safe')), px = (k) => parseFloat(cs[k]) || 0;
+    return {
+      top: (px('paddingTop') + 8) / H, bottom: (px('paddingBottom') + 8) / H,
+      left: (px('paddingLeft') + 6) / W, right: (px('paddingRight') + 6) / W,
+    };
+  }
+  const top = clamp($('#top').getBoundingClientRect().bottom / H + 0.02, 0.1, 0.36);
   let bottom = 0.05;
-  if (inst.pads) bottom = (H - pads.getBoundingClientRect().top) / H + (sideways.matches ? 0.05 : 0.06);
-  else if (!sideways.matches) bottom = (H - rail.getBoundingClientRect().top) / H + 0.045;
-  return { top, bottom: clamp(bottom, 0.05, 0.5) };
+  if (!sideways.matches) bottom = (H - rail.getBoundingClientRect().top) / H + 0.045;
+  return { top, bottom: clamp(bottom, 0.05, 0.5), left: 0, right: 0 };
 }
 function relayout() {
   if (current) stage.margin = marginFor(current);
   stage.resize();
+  placeMarks();
 }
+
+// Nombres de las notas junto a los huecos de la flauta.
+function placeMarks() {
+  const list = current?.marks?.() ?? [];
+  marksEl.hidden = !list.length;
+  while (marksEl.children.length > list.length) marksEl.lastChild.remove();
+  list.forEach((m, i) => {
+    const el = marksEl.children[i] || marksEl.appendChild(document.createElement('span'));
+    el.innerHTML = `${m.label}${m.sub ? `<small>${m.sub}</small>` : ''}`;
+    el.style.left = `${m.x}px`;
+    el.style.top = `${m.y}px`;
+  });
+}
+ui.mark = (i) => [...marksEl.children].forEach((el, k) => el.classList.toggle('on', k === i));
+$('#back').addEventListener('click', () => document.body.classList.toggle('menu'));
 
 function hintOf(inst) {
   return (app.motion && app.motion !== 'ok' && inst.hintTouch) || inst.hint;
 }
 
-function buildPads(inst) {
-  pads.replaceChildren();
-  pads.hidden = !inst.pads;
-  if (!inst.pads) return;
-  inst.pads.forEach((p, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.innerHTML = `${p.label}<small>${p.sub || ''}</small>`;
-    const down = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} b.classList.add('on'); inst.padDown(i); };
-    const up = () => { if (!b.classList.contains('on')) return; b.classList.remove('on'); inst.padUp(i); };
-    b.addEventListener('pointerdown', down);
-    b.addEventListener('pointerup', up);
-    b.addEventListener('pointercancel', up);
-    b.addEventListener('lostpointercapture', up);
-    pads.appendChild(b);
-  });
-}
-
 // ---------- toques ----------
 const drags = new Map();
 const held = new Map();
+const touches = new Set(); // dedos sobre un instrumento que sigue cada dedo (la flauta)
 canvas.addEventListener('pointerdown', (e) => {
   if (!current || !audio.ctx) return;
   e.preventDefault();
+  document.body.classList.remove('menu');
+  if (current.touchDown) {
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    touches.add(e.pointerId);
+    current.touchDown(e.pointerId, e.clientX, e.clientY);
+    return;
+  }
   // la guacharaca sigue un solo dedo: dos a la vez se pisan
   if (current.dragMove && drags.size) return;
   try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -132,6 +172,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (current.dragMove) drags.set(e.pointerId, true);
 }, { passive: false });
 canvas.addEventListener('pointermove', (e) => {
+  if (touches.has(e.pointerId)) { current?.touchMove?.(e.pointerId, e.clientX, e.clientY); return; }
   if (!drags.has(e.pointerId) || !current?.dragMove) return;
   // en celulares llegan varias muestras por cuadro: se usan todas
   const got = e.getCoalescedEvents?.() ?? [];
@@ -139,6 +180,7 @@ canvas.addEventListener('pointermove', (e) => {
   list.forEach((c, i) => current.dragMove({ x: c.clientX, y: c.clientY, t: c.timeStamp || e.timeStamp, last: i === list.length - 1 }));
 });
 const endDrag = (e) => {
+  if (touches.delete(e.pointerId)) current?.touchUp?.(e.pointerId);
   if (held.has(e.pointerId)) { current?.release?.(held.get(e.pointerId)); held.delete(e.pointerId); }
   if (drags.delete(e.pointerId)) current?.dragEnd?.();
 };
@@ -150,8 +192,7 @@ canvas.addEventListener('lostpointercapture', endDrag);
 // nada debe quedar sonando ni apagado.
 function letGo() {
   current?.leave?.();
-  held.clear(); drags.clear();
-  pads.querySelectorAll('.on').forEach((b) => b.classList.remove('on'));
+  held.clear(); drags.clear(); touches.clear();
 }
 window.addEventListener('pagehide', letGo);
 window.addEventListener('blur', letGo);
@@ -195,11 +236,24 @@ async function enableMotion() {
     return 'ok';
   } catch { return 'error'; }
 }
+// Si el celular no dio el permiso al entrar, se puede volver a pedir desde el instrumento.
+const motionBtn = $('#motion');
+function motionUi() {
+  const need = !!current?.shake && !!app.motion && app.motion !== 'ok' && app.motion !== 'sin sensor';
+  if (motionBtn.hidden === need) { motionBtn.hidden = !need; relayout(); }
+}
+motionBtn.addEventListener('click', async () => {
+  app.motion = await enableMotion();
+  $('#hint').textContent = app.motion === 'ok' ? current.hint
+    : 'El celular no dio permiso de movimiento. Cierra la app del todo y vuelve a entrar para que lo pida otra vez.';
+  motionUi();
+});
 
 // ---------- arranque ----------
 const go = $('#go');
 const status = $('#status');
 status.textContent = 'Sube el volumen del celular';
+$('#build').textContent = `Versión ${__BUILD__}`;
 go.addEventListener('click', async () => {
   go.disabled = true;
   audio.unlock();
@@ -214,6 +268,7 @@ go.addEventListener('click', async () => {
   }
   app.motion = await motion;
   $('#hint').textContent = hintOf(current);
+  motionUi();
   $('#start').classList.add('gone');
   keepAwake();
   // el resto se carga al fondo para que cambiar de instrumento sea inmediato

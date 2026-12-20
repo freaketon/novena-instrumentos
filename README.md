@@ -1,6 +1,9 @@
-# Novena · Instrumentos
+# Instrumentos de la fiesta
 
-App web instalable con once instrumentos en 3D para cantar la novena de aguinaldos:
+App web instalable con once instrumentos en 3D para tocar en la fiesta: novenas, cumpleaños
+y parrandas. El repositorio conserva su primer nombre, `novena-instrumentos`.
+
+Instrumentos:
 maracas, pandereta, tamborcito, guacharaca, caja vallenata, congas, flautica,
 cascabeles, triángulo, claves y tambora.
 
@@ -14,10 +17,16 @@ pantalla de inicio y funciona sin conexión después de la primera visita.
 | Sacudir el celular | Maracas, pandereta, cascabeles |
 | Tocar (varios dedos) | Tamborcito, caja, congas, tambora, triángulo, claves |
 | Arrastrar el dedo | Guacharaca |
-| Mantener una nota | Flautica (do mayor, de do5 a do6) |
+| Tapar un hueco | Flautica (do mayor, de do5 a do6) |
 
 En los tambores el centro y el borde suenan distinto. En el triángulo, sostener el
-agarre rojo apaga el sonido.
+agarre rojo apaga el sonido; el punto de la varilla donde se golpea no cambia el sonido.
+
+La flautica ocupa toda la pantalla, parada o acostada, y se agarra como una flauta: ocho
+huecos en línea, una nota por hueco, y cuenta todo el ancho de la franja de cada hueco. Es
+de una sola voz: suena el último hueco tapado y al soltarlo vuelve al anterior que siga
+tapado. Deslizar el dedo al hueco vecino liga las notas. El botón «Instrumentos» abre el
+carrusel.
 
 ## Desarrollo
 
@@ -42,6 +51,12 @@ Tecnología: Vite, Three.js y Web Audio. Sin servidor ni cuentas.
    y también con el celular acostado (812 × 375).
 7. Funciona sin conexión después de la primera carga completa (en iPhone, la primera
    carga de la app ya instalada: no comparte el caché de Safari).
+8. La flautica muestra sus ocho huecos dentro de la pantalla, parada y acostada, con al
+   menos 80 px entre huecos en 375 × 812 y en 812 × 375. Cada hueco da su nota, varios dedos
+   a la vez no producen acordes y un toque cancelado por el sistema no deja nada sonando.
+9. Si el celular no dio el permiso de movimiento al entrar, las maracas, la pandereta y los
+   cascabeles ofrecen un botón para volver a pedirlo.
+10. La portada muestra el sello de la versión publicada.
 
 Estado de cada criterio: ver `CHANGELOG.md`.
 
@@ -50,7 +65,7 @@ Estado de cada criterio: ver `CHANGELOG.md`.
 - `src/main.js`: arranque, carrusel, toques y sensor de movimiento.
 - `src/stage.js`: escena, luces, sombras, encuadre y miniaturas.
 - `src/audio.js`: carga y reproducción de grabaciones.
-- `src/gestures.js`: sacudida, raspado y resortes (lógica pura, con pruebas).
+- `src/gestures.js`: sacudida, raspado, dedos de la flauta y resortes (lógica pura, con pruebas).
 - `src/materials.js`, `src/parts.js`: maderas, cueros, metales y piezas comunes.
 - `src/instruments/`: los once instrumentos.
 - `scripts/sounds.mjs`: descarga y preparación de sonidos.

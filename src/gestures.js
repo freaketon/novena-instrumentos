@@ -137,3 +137,47 @@ export class Spring {
 
 /** Semitonos -> factor de velocidad de reproducción. */
 export const semis = (n) => Math.pow(2, n / 12);
+
+/**
+ * Qué hueco de la flauta queda bajo el dedo.
+ * `centers` son las posiciones de los huecos a lo largo de la flauta, en orden.
+ * Un toque lejos de los extremos no cuenta. Con `prev`, el dedo que ya está en un hueco
+ * no salta al vecino por un temblor en el borde, y si se sale por la punta conserva el suyo.
+ */
+export function pickHole(s, centers, prev = -1, slack = 0.18) {
+  const n = centers.length;
+  if (!n) return -1;
+  const pitch = n > 1 ? Math.abs(centers[n - 1] - centers[0]) / (n - 1) : 1;
+  let best = 0;
+  for (let i = 1; i < n; i++) if (Math.abs(s - centers[i]) < Math.abs(s - centers[best])) best = i;
+  if (Math.abs(s - centers[best]) > pitch * 0.85) return prev;
+  if (prev >= 0 && prev < n && best !== prev) {
+    if (Math.abs(s - centers[prev]) - Math.abs(s - centers[best]) < slack * pitch) return prev;
+  }
+  return best;
+}
+
+/**
+ * Flauta de una sola voz. Suena el último hueco que se tapó; al soltarlo vuelve al anterior
+ * que siga tapado. Así sirve tocar con un dedo por nota y también ligar dos notas.
+ */
+export class Fingering {
+  constructor() { this.order = []; } // del más viejo al más nuevo
+  get hole() { return this.order.length ? this.order[this.order.length - 1].hole : -1; }
+  holeOf(id) { return this.order.find((f) => f.id === id)?.hole ?? -1; }
+  down(id, hole) {
+    this.order = this.order.filter((f) => f.id !== id);
+    this.order.push({ id, hole });
+    return this.hole;
+  }
+  move(id, hole) {
+    const f = this.order.find((x) => x.id === id);
+    if (!f || f.hole === hole) return this.hole;
+    return this.down(id, hole);
+  }
+  up(id) {
+    this.order = this.order.filter((f) => f.id !== id);
+    return this.hole;
+  }
+  clear() { this.order = []; }
+}

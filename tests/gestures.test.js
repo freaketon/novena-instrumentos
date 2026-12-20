@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ShakeDetector, ScrapeTracker, Spring, semis } from '../src/gestures.js';
+import { ShakeDetector, ScrapeTracker, Spring, semis, pickHole, Fingering } from '../src/gestures.js';
 import { GROUPS, SINGLES, ALL_FILES, filesOf } from '../src/audio.js';
 import { SOUNDS } from '../scripts/sounds.mjs';
 import { existsSync } from 'node:fs';
@@ -124,5 +124,52 @@ describe('sonidos', () => {
   it('los grupos traen varias tomas para no sonar repetido', () => {
     for (const g of Object.keys(GROUPS)) expect(filesOf(g).length).toBeGreaterThanOrEqual(2);
     expect(SINGLES).toHaveLength(4);
+  });
+});
+
+describe('flauta', () => {
+  // ocho huecos con un espacio mayor entre las dos manos, como en la app
+  const centers = [0, 80, 160, 240, 350, 430, 510, 590];
+
+  it('cada hueco responde a su franja', () => {
+    centers.forEach((c, i) => {
+      expect(pickHole(c, centers)).toBe(i);
+      expect(pickHole(c + 30, centers)).toBe(i);
+      expect(pickHole(c - 30, centers)).toBe(i);
+    });
+  });
+
+  it('un toque lejos de las puntas no suena', () => {
+    expect(pickHole(-200, centers)).toBe(-1);
+    expect(pickHole(900, centers)).toBe(-1);
+    expect(pickHole(-40, centers)).toBe(0); // media franja por fuera todavía cuenta
+  });
+
+  it('el dedo no salta de hueco por temblar en el borde', () => {
+    expect(pickHole(41, centers)).toBe(1);        // sin dedo previo gana el más cercano
+    expect(pickHole(41, centers, 0)).toBe(0);     // el que ya estaba se queda
+    expect(pickHole(60, centers, 0)).toBe(1);     // un deslizamiento claro sí cambia
+    expect(pickHole(900, centers, 7)).toBe(7);    // salirse por la punta conserva la nota
+  });
+
+  it('suena el último hueco tapado y al soltar vuelve al anterior', () => {
+    const f = new Fingering();
+    expect(f.hole).toBe(-1);
+    expect(f.down(1, 4)).toBe(4);
+    expect(f.down(2, 5)).toBe(5);
+    expect(f.up(2)).toBe(4);
+    expect(f.up(1)).toBe(-1);
+  });
+
+  it('deslizar un dedo cambia su nota y soltar otro no la pisa', () => {
+    const f = new Fingering();
+    f.down(1, 2); f.down(2, 6);
+    expect(f.move(1, 3)).toBe(3);   // el dedo que se movió pasa a ser el último
+    expect(f.move(1, 3)).toBe(3);   // sin cambio no reordena
+    expect(f.up(2)).toBe(3);
+    expect(f.holeOf(1)).toBe(3);
+    expect(f.holeOf(9)).toBe(-1);
+    f.clear();
+    expect(f.hole).toBe(-1);
   });
 });

@@ -3,37 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#07140f">
+  <meta name="theme-color" content="#040308">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Novena">
-  <meta name="description" content="Instrumentos para cantar la novena: maracas, pandereta, tambor, guacharaca y más.">
+  <meta name="apple-mobile-web-app-title" content="La Fiesta">
+  <meta name="description" content="Mis instrumentos de la fiesta: maracas, pandereta, tambores, guacharaca, flauta y más.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-180.png">
-  <title>Novena · Instrumentos</title>
+  <title>Instrumentos de la fiesta</title>
 </head>
 <body>
-  <div id="bg" aria-hidden="true"></div>
+  <div id="bg" aria-hidden="true"><div id="halo"></div></div>
   <canvas id="stage"></canvas>
 
   <header id="top">
-    <p class="eyebrow">Novena de Aguinaldos</p>
+    <p class="eyebrow">Instrumentos de la fiesta</p>
     <h1 id="name"></h1>
+    <div class="rule" aria-hidden="true"><i></i></div>
     <p id="hint"></p>
+    <button id="motion" type="button" hidden>Activar sacudida</button>
   </header>
 
-  <div id="pads" hidden></div>
+  <div id="marks" hidden aria-hidden="true"></div>
+  <button id="back" type="button" aria-label="Cambiar de instrumento"><b aria-hidden="true">‹</b><span>Instrumentos</span></button>
   <nav id="rail" aria-label="Instrumentos"></nav>
+  <i id="safe" aria-hidden="true"></i>
 
   <section id="start">
     <div class="start-card">
-      <p class="eyebrow">Del 16 al 24 de diciembre</p>
-      <h2>Novena</h2>
-      <p class="lead">Instrumentos para cantar los villancicos. Escoge uno, sube el volumen y toca.</p>
+      <p class="eyebrow">Mis instrumentos de</p>
+      <h2>La Fiesta</h2>
+      <div class="rule" aria-hidden="true"><i></i></div>
+      <p class="lead">Maracas, tambores, flauta y más. Escoge uno, sube el volumen y toca.</p>
       <button id="go" type="button">Tocar</button>
       <p class="fine" id="status">Cargando instrumentos…</p>
+      <p class="build" id="build"></p>
     </div>
   </section>
 
