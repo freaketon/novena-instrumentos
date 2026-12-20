@@ -67,5 +67,8 @@ Pendiente, solo se puede comprobar en celulares reales:
 - Instalación en pantalla de inicio.
 - Nadie ha escuchado todavía la mezcla: los niveles se ajustaron por medición.
 
-Publicación: no publicado. Solo existe en local. `.github/workflows/pages.yml` queda listo
-para publicar en GitHub Pages cuando el repositorio exista.
+Publicación: publicado el 2026-12-19 en https://freaketon.github.io/novena-instrumentos/,
+con autorización del dueño para hacer público el repositorio y activar GitHub Pages. El
+despliegue sale del commit `9e53616`. Comprobado sobre el enlace público con Edge: carga,
+84 sonidos, once instrumentos, cinco tamaños de pantalla, recarga sin conexión y ningún
+error. Sigue pendiente la prueba en un celular real (lista de arriba).
