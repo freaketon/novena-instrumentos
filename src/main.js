@@ -83,10 +83,18 @@ fillSocials($('#sheet-socials'), { handles: true });
   b.type = 'button';
   b.className = 'more';
   b.innerHTML = '<div class="thumb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l1.7 5.3 5.3 1.7-5.3 1.7L12 17.2l-1.7-5.3L5 10.2l5.3-1.7z"/><path d="M18.6 15.4l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z"/></svg></div><span>Sígueme</span>';
-  b.addEventListener('click', () => { letGo(); sheet.hidden = false; });
+  b.setAttribute('aria-haspopup', 'dialog');
+  b.addEventListener('click', () => {
+    letGo();
+    document.body.classList.remove('menu'); // en la flauta, el carrusel no debe quedar abierto detrás
+    sheet.hidden = false;
+    $('#sheet-close').focus();
+  });
   rail.appendChild(b);
+  sheet.close = () => { if (sheet.hidden) return; sheet.hidden = true; if (!document.body.classList.contains('full')) b.focus(); };
 }
-sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.id === 'sheet-close') sheet.hidden = true; });
+sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.id === 'sheet-close') sheet.close(); });
+rail.inert = true; // detrás de la portada no se puede abrir nada con el teclado
 
 function select(id, { instant = false } = {}) {
   const inst = instruments.find((i) => i.id === id) || instruments[0];
@@ -221,6 +229,7 @@ for (const ev of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) {
   document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 }
 window.addEventListener('keydown', (e) => {
+  if (!sheet.hidden) { if (e.code === 'Escape') sheet.close(); return; }
   if (e.repeat || !current || !audio.ctx) return;
   if (e.code === 'Space') current.hit(current.defaultZone, { strength: 0.9 });
   if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
@@ -286,6 +295,7 @@ go.addEventListener('click', async () => {
   $('#hint').textContent = hintOf(current);
   motionUi();
   $('#start').classList.add('gone');
+  rail.inert = false;
   keepAwake();
   // el resto se carga al fondo para que cambiar de instrumento sea inmediato
   // de a pocos, para no competir con el instrumento que ya está sonando

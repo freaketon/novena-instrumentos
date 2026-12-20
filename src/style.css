@@ -170,13 +170,14 @@ body.full.menu #rail { opacity: 1; visibility: visible; pointer-events: auto; }
 
 /* Portada */
 #start {
-  position: fixed; inset: 0; display: grid; place-items: center; padding: 28px;
+  position: fixed; inset: 0; display: grid; padding: 28px; overflow-y: auto;
   background: radial-gradient(90% 70% at 50% 42%, rgba(8, 6, 15, 0.62), rgba(3, 2, 7, 0.96));
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   transition: opacity 0.45s ease, visibility 0.45s;
 }
 #start.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-.start-card { text-align: center; max-width: 340px; }
+/* margen automático: centra la tarjeta y, si la pantalla es muy baja, deja ver el inicio y desplazar */
+.start-card { text-align: center; max-width: 340px; margin: auto; }
 .start-card h2 {
   margin: 12px 0 0; font-family: var(--display); font-weight: 500; font-size: clamp(40px, 12.6vw, 68px); line-height: 1;
   letter-spacing: 0.06em; padding-left: 0.06em; text-transform: uppercase; white-space: nowrap;
@@ -215,12 +216,12 @@ body.full.menu #rail { opacity: 1; visibility: visible; pointer-events: auto; }
 #rail button.more .thumb { background: none; box-shadow: inset 0 0 0 1px rgba(230, 194, 122, 0.34); }
 #rail button.more svg { width: 26px; height: 26px; fill: var(--gold); opacity: 0.9; }
 #sheet {
-  position: fixed; inset: 0; display: grid; place-items: center; padding: 24px;
+  position: fixed; inset: 0; display: grid; padding: 24px; overflow-y: auto;
   background: rgba(3, 2, 7, 0.78); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 #sheet[hidden] { display: none; }
 .sheet-card {
-  width: min(300px, 100%); padding: 26px 24px 20px; border-radius: 26px; text-align: center;
+  width: min(300px, 100%); margin: auto; padding: 26px 24px 20px; border-radius: 26px; text-align: center;
   background: linear-gradient(180deg, rgba(24, 17, 44, 0.96), rgba(9, 7, 18, 0.98));
   border: 1px solid rgba(230, 194, 122, 0.26); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
 }
@@ -266,7 +267,7 @@ body.full.menu #rail { opacity: 1; visibility: visible; pointer-events: auto; }
   .lead { margin-top: 10px; font-size: 14.5px; max-width: 44ch; }
   #go { margin-top: 14px; height: 48px; font-size: 15px; }
   .fine { margin-top: 10px; }
-  .follow { margin-top: 10px; flex-direction: row; justify-content: center; gap: 14px; }
+  .follow { margin-top: 8px; flex-direction: row; justify-content: center; gap: 14px; }
   .socials { gap: 10px; }
   .socials i { width: 40px; height: 40px; }
   .sheet-card { padding: 18px 22px 14px; }

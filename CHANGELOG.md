@@ -27,6 +27,12 @@ tenga guardada la primera versión del 19 de diciembre, reciba la actualización
 muy lenta y quede sin conexión enseguida abre en blanco. Se corrige solo al abrir una vez
 con conexión. Desde la versión actual ya no ocurre.
 
+Revisión independiente (otro modelo, solo lectura): sin defectos que bloqueen. Corregido a
+partir de ella: la portada y la hoja se pueden desplazar si la pantalla acostada es muy
+baja, en vez de cortarse; con la hoja abierta el teclado ya no cambia de instrumento y
+Escape la cierra; en la flauta el carrusel no queda abierto detrás de la hoja; y el
+carrusel no responde al teclado mientras la portada lo tapa.
+
 Sin comprobar: los enlaces en un celular real, en especial desde la app instalada.
 
 Publicación: sin publicar. Está en la rama `redes`, a la espera de que el dueño confirme
