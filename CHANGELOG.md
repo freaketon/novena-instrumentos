@@ -35,8 +35,8 @@ carrusel no responde al teclado mientras la portada lo tapa.
 
 Sin comprobar: los enlaces en un celular real, en especial desde la app instalada.
 
-Publicación: sin publicar. Está en la rama `redes`, a la espera de que el dueño confirme
-las cuentas.
+Publicación: el dueño confirmó Instagram, TikTok y YouTube de @arangoraw. Subido el
+2026-12-19 al mismo enlace, https://freaketon.github.io/novena-instrumentos/.
 
 ## 2026-12-19: flauta para tocar con los dedos y nuevo diseño
 
