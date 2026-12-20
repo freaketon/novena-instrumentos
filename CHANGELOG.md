@@ -63,7 +63,8 @@ También se rehicieron los íconos con el fondo oscuro.
 Sin comprobar: todo lo que exige un celular real. La comodidad de los dedos sobre los huecos,
 los gestos de varios dedos del sistema en Android y el reintento del permiso en iPhone.
 
-Publicación: sin publicar. Está en la rama `flauta-y-diseno`, a la espera de aprobación.
+Publicación: aprobada por el dueño y subida el 2026-12-19 al mismo enlace,
+https://freaketon.github.io/novena-instrumentos/.
 
 ## 2026-12-19: primer prototipo
 
