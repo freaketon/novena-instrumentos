@@ -163,6 +163,8 @@ html, body {
 body.full #back { display: inline-flex; }
 /* pantalla angosta: el botón no debe pisar la flauta */
 @media (max-width: 350px) and (orientation: portrait) { #back { padding: 0 12px; } #back span { display: none; } }
+/* acostado, toda la altura es franja de algún hueco: el botón se reduce a la flecha */
+@media (orientation: landscape) and (max-height: 540px) { #back { padding: 0 12px; } #back span { display: none; } }
 body.full #top, body.full #rail { opacity: 0; visibility: hidden; pointer-events: none; }
 body.full.menu #rail { opacity: 1; visibility: visible; pointer-events: auto; }
 

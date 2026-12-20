@@ -20,22 +20,27 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   const isPage = req.mode === 'navigate';
+  // la página y el manifiesto (nombre, giro de pantalla) se piden primero a la red
+  const live = isPage || req.destination === 'manifest';
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = (await cache.match(req, { ...LOOSE, ignoreSearch: isPage }))
       || (isPage ? await cache.match(HOME, LOOSE) : undefined);
-    const fresh = fetch(req).then(async (res) => {
-      // solo respuestas completas y propias; una parcial (206) no se puede guardar
-      if (res.status === 200 && res.type === 'basic') await cache.put(req, res.clone()).catch(() => {});
+    // solo respuestas completas y propias; una parcial (206) no se puede guardar
+    const keep = (res) => (res.status === 200 && res.type === 'basic' ? cache.put(req, res.clone()).catch(() => {}) : null);
+    if (live) {
+      // Red primero para recibir arreglos, pero con mala señal no se queda esperando: a los
+      // 3 s abre la copia guardada. La página nueva se guarda solo si es la que se muestra:
+      // guardada a destiempo quedaría junto al código viejo y la app no abriría sin conexión.
+      const net = fetch(req);
+      if (!hit) { const res = await net; await keep(res); return res; }
+      const res = await Promise.race([net.catch(() => null), wait(3000).then(() => null)]);
+      if (!res || !res.ok) return hit;
+      await keep(res);
       return res;
-    });
-    e.waitUntil(fresh.catch(() => {})); // que el guardado termine aunque ya se haya respondido
-    if (isPage) {
-      // la página intenta la red primero para recibir arreglos, pero con mala señal
-      // no se queda esperando: a los 3 s abre la copia guardada
-      if (!hit) return fresh;
-      return Promise.race([fresh.catch(() => hit), wait(3000).then(() => hit)]);
     }
+    const fresh = fetch(req).then(async (res) => { await keep(res); return res; });
+    e.waitUntil(fresh.catch(() => {})); // que el guardado termine aunque ya se haya respondido
     return hit || fresh; // lo demás sale del caché y se refresca al fondo
   })());
 });

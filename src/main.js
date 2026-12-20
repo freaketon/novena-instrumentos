@@ -247,6 +247,7 @@ motionBtn.addEventListener('click', async () => {
   $('#hint').textContent = app.motion === 'ok' ? current.hint
     : 'El celular no dio permiso de movimiento. Cierra la app del todo y vuelve a entrar para que lo pida otra vez.';
   motionUi();
+  relayout(); // el texto largo cambia el alto del título
 });
 
 // ---------- arranque ----------

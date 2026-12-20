@@ -39,6 +39,27 @@ Validación (Edge por Playwright sobre la copia compilada, 2026-12-19):
 - Botón de sacudida: aparece con el permiso negado, no aparece en los tambores y se quita al
   concederlo (permiso simulado).
 
+Revisión independiente (otro modelo, solo lectura, sobre `main..flauta-y-diseno`): sin
+defectos graves y ninguna secuencia de toques que deje una nota o un temporizador sonando.
+Corregido a partir de ella:
+
+- Una página nueva que llegaba tarde se guardaba junto al código viejo y la siguiente
+  apertura sin conexión quedaba en blanco. Ahora se guarda solo la página que se muestra.
+  El fallo venía de antes; esta actualización era la primera que lo dejaba ver.
+- Un hueco tapado mientras el audio estaba dormido quedaba mudo hasta levantar el dedo.
+  Ahora suena en cuanto el audio vuelve.
+- Un dedo que caía en la boquilla y bajaba al primer hueco no sonaba.
+- El mensaje de permiso negado quedaba encima del instrumento.
+- Con el celular acostado, el botón de volver se reduce a la flecha para no ocupar la franja
+  de los huecos.
+- El manifiesto se pide primero a la red, para que el nombre nuevo y el giro de pantalla
+  lleguen a las copias ya instaladas.
+
+Los cuatro primeros y el botón quedaron cubiertos por las pruebas de navegador. El caso de
+la página tardía se corrigió por lectura del código: no hay prueba automática que lo repita.
+
+También se rehicieron los íconos con el fondo oscuro.
+
 Sin comprobar: todo lo que exige un celular real. La comodidad de los dedos sobre los huecos,
 los gestos de varios dedos del sistema en Android y el reintento del permiso en iPhone.
 

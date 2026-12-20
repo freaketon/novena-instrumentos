@@ -311,7 +311,7 @@ export function flautica({ audio, stage, M, buzz, ui }) {
   };
 
   const fingers = new Fingering();
-  let cur = null; // { hole, v, timer }
+  let cur = null, retried = 0; // cur: { hole, v, timer }
   const light = (hole) => {
     fills.forEach((f, i) => { f.visible = i === hole; });
     ui.mark(hole);
@@ -364,7 +364,12 @@ export function flautica({ audio, stage, M, buzz, ui }) {
     },
     touchMove(id, x, y) {
       const prev = fingers.holeOf(id);
-      if (prev < 0) return;
+      if (prev < 0) {
+        // el dedo cayó fuera de los huecos (la boquilla) y ahora llega a uno
+        const h = holeAt(x, y, -1);
+        if (h >= 0) sound(fingers.down(id, h), true);
+        return;
+      }
       const h = holeAt(x, y, prev);
       if (h !== prev) sound(fingers.move(id, h), false);
     },
@@ -374,6 +379,10 @@ export function flautica({ audio, stage, M, buzz, ui }) {
     holes() { tilt.updateWorldMatrix(true, false); return notes.map((_, i) => screen(i)); },
     get sounding() { return cur?.hole ?? -1; },
     leave() { fingers.clear(); sound(-1, false); },
-    update() {},
+    update(dt, t) {
+      // Un hueco tapado que no pudo sonar (el audio venía dormido tras bloquear la pantalla)
+      // se vuelve a intentar mientras el dedo siga puesto.
+      if (!cur && fingers.hole >= 0 && t - retried > 0.12) { retried = t; sound(fingers.hole, true); }
+    },
   };
 }
