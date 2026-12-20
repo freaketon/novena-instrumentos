@@ -2,6 +2,7 @@ import './style.css';
 import { Stage } from './stage.js';
 import { AudioEngine, ALL_FILES } from './audio.js';
 import { ShakeDetector } from './gestures.js';
+import { fillSocials } from './socials.js';
 import { materials } from './materials.js';
 import { FACTORIES } from './instruments/index.js';
 
@@ -72,6 +73,20 @@ for (const inst of instruments) {
   rail.appendChild(b);
   inst.button = b;
 }
+
+// al final del carrusel, las redes del autor
+const sheet = $('#sheet');
+fillSocials($('#socials'));
+fillSocials($('#sheet-socials'), { handles: true });
+{
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'more';
+  b.innerHTML = '<div class="thumb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l1.7 5.3 5.3 1.7-5.3 1.7L12 17.2l-1.7-5.3L5 10.2l5.3-1.7z"/><path d="M18.6 15.4l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z"/></svg></div><span>Sígueme</span>';
+  b.addEventListener('click', () => { letGo(); sheet.hidden = false; });
+  rail.appendChild(b);
+}
+sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.id === 'sheet-close') sheet.hidden = true; });
 
 function select(id, { instant = false } = {}) {
   const inst = instruments.find((i) => i.id === id) || instruments[0];

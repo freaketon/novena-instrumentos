@@ -1,5 +1,37 @@
 # Cambios
 
+## 2026-12-19: enlaces a las redes del autor
+
+Pedido del dueño: enlaces a sus redes para que la gente lo siga.
+
+Qué cambió:
+
+- **Portada.** Bajo el botón «Tocar» y la línea de estado hay una fila «Sígueme» con un
+  círculo por red.
+- **Carrusel.** Al final hay un botón «Sígueme» que abre una hoja con las mismas redes y el
+  nombre de cada cuenta. No hay enlaces sobre el escenario, donde cada toque es un golpe.
+- **Enlaces.** Abren en otra pestaña para no cortar el sonido. La lista vive en
+  `src/socials.js`; los trazos de los íconos son de Simple Icons (CC0).
+- Hasta ahora el código público no llevaba el nombre del autor. Con este cambio sí lleva
+  sus cuentas, por pedido suyo.
+
+Validación, sobre la copia construida y en Edge con tamaño de celular: 20 pruebas
+automáticas, la portada cabe en 320×568 y en 568×320, la hoja abre y cierra, y las pruebas
+de la flauta, de los otros diez instrumentos y de apertura sin conexión dan lo mismo que
+antes. También se probó la actualización de un celular que ya tenía guardada una versión
+anterior: desde la primera versión y desde la actual, con conexión normal y con conexión
+lenta.
+
+Limitación conocida, que viene de la primera versión y no de este cambio: un celular que
+tenga guardada la primera versión del 19 de diciembre, reciba la actualización con conexión
+muy lenta y quede sin conexión enseguida abre en blanco. Se corrige solo al abrir una vez
+con conexión. Desde la versión actual ya no ocurre.
+
+Sin comprobar: los enlaces en un celular real, en especial desde la app instalada.
+
+Publicación: sin publicar. Está en la rama `redes`, a la espera de que el dueño confirme
+las cuentas.
+
 ## 2026-12-19: flauta para tocar con los dedos y nuevo diseño
 
 Pedido del dueño tras abrir el enlace: tocar la flauta agarrando el celular como una flauta,
