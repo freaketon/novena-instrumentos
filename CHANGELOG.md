@@ -1,9 +1,9 @@
 # Cambios
 
-## 2026-12-21: más volumen y tambores que suenan al mover el celular
+## 2026-12-21: más volumen, tambores al aire y cuatro instrumentos nuevos
 
-Pedido del dueño tras probar en el celular: los instrumentos suenan muy bajito, y que los
-tambores también suenen al mover el celular.
+Pedidos del dueño tras probar en el celular: los instrumentos suenan muy bajito, que los
+tambores también suenen al mover el celular, y sumar campanas, cencerro, quena y trompeta.
 
 Qué cambió:
 
@@ -11,47 +11,93 @@ Qué cambió:
   margen de su propia salida. La cadena final pasó de un compresor a un corte de graves en
   70 Hz y un recorte suave con tope fijo. Los tambores entran más fuertes al tope
   (`TRIM` en `src/audio.js`), porque su sonido es grave y el parlante de un celular casi no
-  lo reproduce; al apretarlos salen armónicos que sí se oyen.
-- **Tambores al aire.** Tamborcito, caja, congas y tambora suenan con un golpe al aire del
-  celular. Tienen su propio detector (`StrokeDetector` en `src/gestures.js`): un golpe es un
-  arranque y una frenada seca, y el tambor suena solo en la frenada, que es donde la mano
-  siente el golpe. En las congas la ida suena la conga y la vuelta la tumba. El sacudón de
-  un toque en la pantalla no cuenta como otro golpe, llegue antes o después del toque. Si el celular negó el permiso de movimiento, el botón «Activar sacudida»
-  aparece también en los tambores.
+  lo reproduce; al apretarlos salen armónicos que sí se oyen. Maracas, guacharaca y claves,
+  que medían las más bajitas, también entran más fuertes.
+- **Tambores al aire.** Tamborcito, caja, congas, tambora y cencerro suenan con un golpe al
+  aire del celular. Tienen su propio detector (`StrokeDetector` en `src/gestures.js`), que
+  lleva la cuenta de la velocidad de la mano: un golpe es un arranque y una frenada seca, y
+  el instrumento suena solo en la frenada, que es donde la mano siente el golpe. En las
+  congas la ida suena la conga y la vuelta la tumba. El sacudón de un toque en la pantalla
+  no cuenta como otro golpe, llegue antes o después del toque. Si el celular negó el
+  permiso de movimiento, el botón «Activar sacudida» aparece también en estos instrumentos.
+- **Campanas.** Tres campanas doradas en una vara, afinadas en mi, sol y do. Se tocan una
+  por una o sacudiendo el celular. Un dedo que cae al lado toca la campana más cercana.
+- **Cencerro.** Suena abierto cerca de la boca y seco arriba. También con golpe al aire.
+- **Quena.** Seis huecos con la escala de cinco notas de la música andina (la, do, re, mi,
+  sol, la). Se toca como la flautica, a pantalla completa.
+- **Trompeta.** Ocho teclas, una por nota, de do4 a do5. Los tres pistones se mueven con la
+  digitación real de cada nota. No se simulan los labios ni los pistones como forma de
+  tocar: en una pantalla eso no da una melodía.
+- **Código.** Lo que comparten flautica, quena y trompeta salió a
+  `src/instruments/wind.js`. Las campanas y el cencerro están en `bells.js`. El carrusel
+  queda con quince instrumentos.
+
+Sonidos nuevos (19 grabaciones, todas CC0): cencerro y trompeta de VSCO-2 CE; campana de
+mano nepalí de VSCO-2 CE; cencerro apagado y flauta dulce tenor de VCSL. **La quena no es
+una quena**: ninguna de las dos colecciones trae una, y se usó la flauta dulce tenor con
+vibrato, que es lo más cercano que tienen. Las tres campanas salen de una sola campana
+grabada, llevada a tres notas. De sus siete tomas quedaron las tres que suenan igual de
+fuerte; con las otras una campana salía a veces a la mitad de volumen. La afinación de
+cada grabación nueva se comprobó midiendo su frecuencia. Ver `CREDITS.md`.
 
 Medición, grabando la salida real de la app en Edge antes y después (sonoridad momentánea
 máxima, en LUFS; «celular» es la misma medida sin lo que hay bajo 350 Hz):
 
 | Instrumento | Antes | Ahora | Celular antes | Celular ahora |
 |---|---|---|---|---|
-| Congas | -13.3 | -6.2 | -30.2 | -20.2 |
-| Tambora | -10.4 | -4.3 | -23.6 | -16.0 |
-| Caja | -9.9 | -3.5 | -23.0 | -15.2 |
-| Tamborcito | -15.2 | -6.9 | -22.3 | -14.1 |
-| Pandereta | -10.7 | -5.2 | -10.7 | -5.2 |
-| Maracas | -19.0 | -13.3 | -19.0 | -13.3 |
-| Flautica | -15.1 | -8.5 | -15.6 | -9.0 |
+| Congas | -13.3 | -6.9 | -30.2 | -19.9 |
+| Tambora | -10.4 | -4.5 | -23.6 | -15.5 |
+| Caja | -9.9 | -4.6 | -23.0 | -15.7 |
+| Tamborcito | -15.2 | -8.8 | -22.3 | -14.8 |
+| Pandereta | -10.7 | -5.3 | -10.7 | -5.3 |
+| Cascabeles | -12.8 | -6.3 | -12.8 | -6.3 |
+| Triángulo | -13.2 | -9.2 | -13.2 | -9.2 |
+| Flautica | -15.1 | -8.8 | -15.6 | -9.3 |
+| Maracas | -19.0 | -10.4 | -19.0 | -10.4 |
+| Claves | -19.9 | -11.2 | -19.9 | -11.2 |
+| Guacharaca | -24.7 | -15.2 | -24.9 | -15.4 |
+| Campanas (nuevo) | | -5.1 | | -5.1 |
+| Cencerro (nuevo) | | -10.8 | | -11.5 |
+| Quena (nuevo) | | -8.9 | | -10.0 |
+| Trompeta (nuevo) | | -9.8 | | -10.0 |
 
-En todos sube entre 5 y 8 dB, y los tambores entre 8 y 10 dB en la banda del celular. El
-pico verdadero no pasa de 0 dBTP ni en un redoble denso de tambora, congas y pandereta. El
-retardo de la cadena final bajó de 6 ms a 2,7 ms. Una comparación con el oído automático
-(earshot) reconoce congas, tambora y flauta como el mismo sonido, más fuerte.
+Los instrumentos que ya estaban suben entre 4 y 9,5 dB, y los tambores entre 7,5 y 10 dB en
+la banda del celular. El pico verdadero más alto de esta medición fue -0,4 dBTP, con un
+redoble denso de tambora, congas y pandereta incluido. El retardo de la cadena final bajó
+de 6 ms a 2,7 ms. Una comparación con el oído automático (earshot) reconoce como el mismo
+sonido, más fuerte, las congas (antes y después), y las campanas repicando y una nota
+larga de trompeta (con y sin el recorte). En los tres casos la versión sin recorte queda un
+poco más cerca de la descripción de una grabación limpia.
 
-Validación: 29 pruebas automáticas, con trazas de golpes al aire (suave, fuerte, cuatro
-seguidos, ida y vuelta, sacudón de un toque). En el navegador, con movimiento simulado: cada tambor da un
-sonido por golpe, las congas alternan, el toque seguido de su sacudón suena una vez, las
-maracas siguen igual y la flauta no responde al movimiento. Las demás pruebas dan lo mismo
-que antes.
+El recorte ensucia el sonido cuando se le pide mucho. Estimado sobre la salida grabada: en
+una nota sostenida de quena o flautica no actúa; en una campana sola deja la suciedad unos
+30 dB por debajo de la campana; con las tres campanas repicando seguido, unos 20 dB; en
+los tambores, unos 14 dB, que es el efecto buscado. Las campanas se bajaron un poco por
+eso. Es un cálculo, no una escucha.
+
+Validación: 31 pruebas automáticas, con trazas de golpes al aire físicamente coherentes
+(suave, fuerte, cuatro seguidos con y sin regreso de la mano, sensores a 30, 60 y 120
+muestras por segundo, con y sin gravedad, ida y vuelta, sacudón de un toque). En el
+navegador, en tres tamaños de pantalla (390 × 844, 320 × 568 y 812 × 375) y con movimiento
+simulado: cada tambor y el cencerro dan un sonido por golpe, las congas alternan, el toque
+seguido de su sacudón suena una vez, las maracas siguen igual y los tres vientos no
+responden al movimiento. Cada hueco y cada tecla da su nota, el ligado y los dos dedos
+funcionan igual en los tres vientos, y cambiar de instrumento apaga la nota. Las tres
+campanas se alcanzan con el dedo y con la sacudida. Los quince instrumentos caben en cinco
+tamaños de pantalla. Abre sin conexión con los 103 sonidos.
 
 Sin comprobar: nadie ha escuchado el resultado. Qué tan fuerte suena de verdad, si el
-recorte se nota como distorsión y si el golpe al aire se siente natural solo se sabe en un
-celular real. El umbral del golpe se eligió sin sensor real y puede necesitar ajuste.
+recorte se nota como distorsión, si la flauta dulce pasa por quena y si el golpe al aire se
+siente natural solo se sabe en un celular real. El umbral del golpe se eligió sin sensor
+real y puede necesitar ajuste. Golpear al aire puede girar la pantalla si el celular no
+tiene bloqueado el giro.
 
-Revisión independiente (otro modelo, solo lectura): cuatro hallazgos, todos corregidos.
-Con un golpe fuerte el tambor sonaba en el arranque, unos 100 ms antes de la frenada; el
-detector se rehízo para que suene solo en la frenada. El sacudón de un toque podía llegar
-antes que el toque y sonar doble. El corte de graves tenía un resalte de 1,7 dB cerca de
-80 Hz por la unidad del parámetro Q. Una prueba de fuerza no medía la fuerza.
+Revisión independiente (otro modelo, solo lectura) del volumen y el golpe: cuatro
+hallazgos, todos corregidos. Con un golpe fuerte el tambor sonaba en el arranque, unos
+100 ms antes de la frenada; el detector se rehízo dos veces hasta medir la velocidad que
+trae la mano. El sacudón de un toque podía llegar antes que el toque y sonar doble. El
+corte de graves tenía un resalte de 1,7 dB cerca de 80 Hz por la unidad del parámetro Q.
+Una prueba de fuerza no medía la fuerza.
 
 Publicación: sin publicar. Está en la rama `volumen-y-golpe`.
 

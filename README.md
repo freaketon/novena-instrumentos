@@ -1,11 +1,11 @@
 # Instrumentos de la fiesta
 
-App web instalable con once instrumentos en 3D para tocar en la fiesta: novenas, cumpleaños
+App web instalable con quince instrumentos en 3D para tocar en la fiesta: novenas, cumpleaños
 y parrandas. El repositorio conserva su primer nombre, `novena-instrumentos`.
 
 Instrumentos:
-maracas, pandereta, tamborcito, guacharaca, caja vallenata, congas, flautica,
-cascabeles, triángulo, claves y tambora.
+maracas, pandereta, tamborcito, guacharaca, caja vallenata, congas, flautica, quena,
+trompeta, cascabeles, campanas, triángulo, cencerro, claves y tambora.
 
 Se abre desde un enlace en cualquier celular (iPhone o Android), se puede agregar a la
 pantalla de inicio y funciona sin conexión después de la primera visita.
@@ -14,10 +14,12 @@ pantalla de inicio y funciona sin conexión después de la primera visita.
 
 | Gesto | Instrumentos |
 |---|---|
-| Sacudir el celular | Maracas, pandereta, cascabeles |
-| Tocar (varios dedos) | Tamborcito, caja, congas, tambora, triángulo, claves |
+| Sacudir el celular | Maracas, pandereta, cascabeles, campanas |
+| Golpear al aire con el celular | Tamborcito, caja, congas, tambora, cencerro |
+| Tocar (varios dedos) | Todos los anteriores, triángulo y claves |
 | Arrastrar el dedo | Guacharaca |
-| Tapar un hueco | Flautica (do mayor, de do5 a do6) |
+| Tapar un hueco | Flautica (do mayor, de do5 a do6) y quena (la, do, re, mi, sol, la) |
+| Mantener una tecla | Trompeta (do mayor, de do4 a do5) |
 
 En los tambores el centro y el borde suenan distinto. En el triángulo, sostener el
 agarre rojo apaga el sonido; el punto de la varilla donde se golpea no cambia el sonido.
@@ -26,7 +28,12 @@ La flautica ocupa toda la pantalla, parada o acostada, y se agarra como una flau
 huecos en línea, una nota por hueco, y cuenta todo el ancho de la franja de cada hueco. Es
 de una sola voz: suena el último hueco tapado y al soltarlo vuelve al anterior que siga
 tapado. Deslizar el dedo al hueco vecino liga las notas. El botón «Instrumentos» abre el
-carrusel.
+carrusel. La quena y la trompeta se tocan igual. La quena tiene seis huecos con la escala
+de cinco notas de la música andina. La trompeta tiene ocho teclas, una por nota, y sus tres
+pistones se mueven con la digitación real de cada nota.
+
+Las tres campanas están afinadas en mi, sol y do. El cencerro suena abierto cerca de la
+boca y seco arriba. En los tambores y el cencerro, un golpe al aire suena en la frenada.
 
 ## Desarrollo
 
@@ -66,9 +73,9 @@ Estado de cada criterio: ver `CHANGELOG.md`.
 - `src/stage.js`: escena, luces, sombras, encuadre y miniaturas.
 - `src/audio.js`: carga y reproducción de grabaciones, niveles por grupo y salida con tope.
 - `src/socials.js`: redes del autor.
-- `src/gestures.js`: sacudida, raspado, dedos de la flauta y resortes (lógica pura, con pruebas).
+- `src/gestures.js`: sacudida, golpe al aire, raspado, dedos de la flauta y resortes (lógica pura, con pruebas).
 - `src/materials.js`, `src/parts.js`: maderas, cueros, metales y piezas comunes.
-- `src/instruments/`: los once instrumentos.
+- `src/instruments/`: los quince instrumentos. `wind.js` tiene lo que comparten flautica, quena y trompeta.
 - `scripts/sounds.mjs`: descarga y preparación de sonidos.
 
-Los sonidos vienen de VSCO-2 Community Edition (CC0). Ver `CREDITS.md`.
+Los sonidos vienen de VSCO-2 Community Edition y de VCSL, las dos en CC0. Ver `CREDITS.md`.

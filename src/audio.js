@@ -58,12 +58,14 @@ export function outputChain(c, { drive = DRIVE, lowCut = 70 } = {}) {
 }
 
 /**
- * Nivel por grupo de tomas. Los tambores van más fuertes: su sonido es grave, y en un
- * celular se pierde si no entra con fuerza al tope.
+ * Nivel por grupo de tomas, sobre lo que pide cada instrumento. Los tambores van más
+ * fuertes: su sonido es grave, y en un celular se pierde si no entra con fuerza al tope.
  */
 export const TRIM = {
   conga: 1.6, tumba: 1.6, conga_tapa: 1.3, tumba_tapa: 1.3,
   caja: 1.4, caja_tapa: 1.4, tambor: 1.6, tambora: 1.5, tambora_grave: 1.5,
+  // maracas, guacharaca y claves son golpes cortos de poco cuerpo: medían las más bajitas
+  maraca: 1.6, guiro_corto: 1.7, guiro_largo: 1.7, guiro_golpe: 1.7, claves: 1.4,
 };
 
 export class AudioEngine {
