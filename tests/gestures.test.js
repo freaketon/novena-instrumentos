@@ -159,6 +159,26 @@ describe('golpe de tambor al aire', () => {
     }
   });
 
+  it('golpeando hacia abajo con las dos lecturas del sensor desfasadas un cuadro', () => {
+    // Android puede leer la lectura limpia y la que trae gravedad de sensores distintos
+    const half = (u, ms, amp) => (u >= 0 && u < ms ? amp * Math.sin(Math.PI * u / ms) : 0);
+    for (const late of ['limpia', 'total']) for (const windup of [5, 6, 12, 18]) for (const lift of [0, 12, 20]) {
+      const list = every(5, 600, windup, 500), d = new StrokeDetector(), at = [];
+      let prev = 0;
+      for (let i = 0; i < 4 * 60; i++) {
+        const t = i / 60 * 1000; let x = 0;
+        for (const [t0, w] of list) {
+          const u = t - t0;
+          x += -half(u, 110, w) + half(u - 110, 45, w * 110 / 45) + half(u + 300, 120, lift) - half(u + 180, 120, lift);
+        }
+        const a = late === 'limpia' ? prev : x, total = (late === 'total' ? prev : x) + G;
+        prev = x;
+        if (d.feed({ x: a, y: 0, z: 0 }, t, false, { x: total, y: 0, z: 0 })) at.push({ t });
+      }
+      expectOnTheStops(at, list, { slack: 34 });
+    }
+  });
+
   it('golpeando hacia abajo: suave después de fuerte, y regreso rápido de la mano', () => {
     for (const down of ['android', 'iphone']) {
       const list = [[200, 22], [550, 6]];

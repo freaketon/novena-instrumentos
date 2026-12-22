@@ -13,15 +13,19 @@ const MODES = {
   'de lado':               (x) => [{ x, y: 0, z: 0 }, false, { x, y: G, z: 0 }],
   'de lado, sin limpia':   (x) => [{ x, y: G, z: 0 }, true, null],
   'sin dato de gravedad':  (x) => [{ x, y: 0, z: 0 }, false, null],
+  // Android puede leer las dos lecturas de sensores distintos: una llega un cuadro tarde
+  'abajo, total atrasada': (x, prev) => [{ x, y: 0, z: 0 }, false, { x: prev + G, y: 0, z: 0 }],
+  'abajo, limpia atrasada': (x, prev) => [{ x: prev, y: 0, z: 0 }, false, { x: x + G, y: 0, z: 0 }],
+  'abajo iPhone, total atrasada': (x, prev) => [{ x: -x, y: 0, z: 0 }, false, { x: -(prev + G), y: 0, z: 0 }],
 };
 function run(mode, list, { lift, liftMs = 120, hold = 60, hz = 60, secs }) {
-  const d = new StrokeDetector(opts); const ev = [];
+  const d = new StrokeDetector(opts); const ev = []; let prev = 0;
   for (let i = 0; i < secs * hz; i++) { const t = i / hz * 1000; let x = 0;
     for (const [t0, w] of list) { const u = t - t0; x += -half(u, 110, w) + half(u - 110, 45, w * 110 / 45);
       x += half(u + hold + 2 * liftMs, liftMs, lift) - half(u + hold + liftMs, liftMs, lift); }
-    const [a, g, total] = MODES[mode](x); if (d.feed(a, t, g, total)) ev.push(t); }
+    const [a, g, total] = MODES[mode](x, prev); prev = x; if (d.feed(a, t, g, total)) ev.push(t); }
   let onStop = 0, onLift = 0, other = 0;
-  for (const t of ev) { if (list.some(([t0]) => t >= t0 + 110 && t <= t0 + 110 + 45 + 17)) onStop++; else if (list.some(([t0]) => t < t0 && t > t0 - 400)) onLift++; else other++; }
+  for (const t of ev) { if (list.some(([t0]) => t >= t0 + 110 && t <= t0 + 110 + 45 + 34)) onStop++; else if (list.some(([t0]) => t < t0 && t > t0 - 400)) onLift++; else other++; }
   return { n: list.length, onStop, onLift, other };
 }
 for (const mode of Object.keys(MODES)) {
@@ -34,6 +38,6 @@ for (const mode of Object.keys(MODES)) {
     else { if (r.onStop <= r.n / 2 && r.onLift >= r.n / 2) latched++; else if (r.onStop < r.n) missed++; else extra++;
       if (worst.length < 4) worst.push(`w${windup} l${lift} ${gap}ms${pause ? ' pausa' : ''}: ${r.onStop}/${r.n} golpes, ${r.onLift} levantones, ${r.other} otros`); }
   }
-  console.log(`${mode.padEnd(22)} casos ${cases}  exactos ${perfect}  enganchados al levantón ${latched}  faltan golpes ${missed}  sobra algún sonido ${extra}`);
+  console.log(`${mode.padEnd(29)} casos ${cases}  exactos ${perfect}  enganchados al levantón ${latched}  faltan golpes ${missed}  sobra algún sonido ${extra}`);
   for (const w of worst) console.log('    ' + w);
 }

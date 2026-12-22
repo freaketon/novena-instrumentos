@@ -21,9 +21,10 @@ export class StrokeDetector {
    * siguiente también frena, hacia el lado contrario, y esa frenada no debe sonar.
    *
    * Cuando el golpe va hacia abajo, la gravedad dice cuál es cuál: frenar una bajada es el
-   * golpe y frenar una subida es la mano que se levanta. Eso se lee del tamaño de la lectura
-   * con gravedad, que crece al frenar una bajada y se encoge al frenar una subida, así que no
-   * depende del signo con que cada celular entrega los ejes.
+   * golpe y frenar una subida es la mano que se levanta. La gravedad es la diferencia entre
+   * la lectura con gravedad y la limpia, promediada un momento para que no importe si una
+   * de las dos llega un cuadro tarde. El resultado es el mismo en iPhone y en Android, que
+   * entregan los ejes al revés, porque cada uno voltea las dos lecturas a la vez.
    *
    * Cuando el golpe va de lado o hacia el frente no hay cómo saberlo: el lado lo fija el
    * primer golpe, y la frenada contraria solo cuenta si es bastante más fuerte que los
@@ -89,7 +90,6 @@ export class StrokeDetector {
     // bajada), negativa si empuja hacia abajo (frena una subida). null si no se sabe.
     let vert = null;
     if (raw) {
-      const G = 9.81;
       let up;
       if (includesGravity) {
         // sin lectura limpia, la gravedad es el promedio lento de lo que marca el sensor
@@ -98,7 +98,11 @@ export class StrokeDetector {
         const g = Math.hypot(r[0], r[1], r[2]);
         if (g > 6 && g < 13) up = ((raw[0] - r[0]) * r[0] + (raw[1] - r[1]) * r[1] + (raw[2] - r[2]) * r[2]) / g;
       } else {
-        up = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2] - mag * mag - G * G) / (2 * G);
+        // con lectura limpia, la gravedad es lo que le falta para llegar a la otra lectura
+        const k = Math.exp(-dt / 300), now = [raw[0] - x, raw[1] - y, raw[2] - z], r = this.rest ?? (this.rest = now.slice());
+        for (let i = 0; i < 3; i++) r[i] = k * r[i] + (1 - k) * now[i];
+        const g = Math.hypot(r[0], r[1], r[2]);
+        if (g > 6 && g < 13) up = (x * r[0] + y * r[1] + z * r[2]) / g;
       }
       if (up !== undefined && mag > 0) vert = Math.max(-1, Math.min(1, up / mag));
     }
