@@ -73,7 +73,7 @@ export function cencerro({ audio, stage, M, buzz }) {
     hintTouch: 'Cerca de la boca suena abierto; junto al asa, seco', shakeMode: 'golpe',
     group, sounds: ['cencerro', 'cencerro_tapa'], defaultZone: 'boca', elevation: 12,
     hit(zone, info) { strike(zone, info.strength, info.missed ? null : info.point); },
-    shake(ev) { strike('boca', ev.intensity, null); },
+    shake(ev) { strike('boca', ev.intensity, null); return 'boca'; },
     update(dt, t) {
       pivot.rotation.x = touch - (rest + swing.step(dt));
       const w = body.step(dt);

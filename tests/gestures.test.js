@@ -63,7 +63,7 @@ describe('ShakeDetector', () => {
  * `startMs`, y frena en `stopMs` exactamente la velocidad que ganó. `back` es la fuerza del
  * regreso de la mano (0 = se queda abajo): arranca hacia atrás y frena arriba.
  */
-function strokes(detector, list, { seconds = 2.4, startMs = 110, stopMs = 45, back = 0, backMs = 150, gravity = false, hz = 60 } = {}) {
+function strokes(detector, list, { seconds = 2.4, startMs = 110, stopMs = 45, back = 0, backMs = 150, lift = 0, liftMs = 120, hold = 60, gravity = false, hz = 60 } = {}) {
   const half = (u, ms, amp) => (u >= 0 && u < ms ? amp * Math.sin(Math.PI * u / ms) : 0);
   const events = [];
   for (let i = 0; i < seconds * hz; i++) {
@@ -73,6 +73,8 @@ function strokes(detector, list, { seconds = 2.4, startMs = 110, stopMs = 45, ba
       const u = t - t0, stop = windup * startMs / stopMs;
       x += -half(u, startMs, windup) + half(u - startMs, stopMs, stop);
       if (back) x += half(u - startMs - stopMs - 20, backMs, back) - half(u - startMs - stopMs - 20 - backMs, backMs, back);
+      // levantar la mano antes del golpe: sube, frena arriba y espera un momento
+      if (lift) x += half(u + hold + 2 * liftMs, liftMs, lift) - half(u + hold + liftMs, liftMs, lift);
     }
     const ev = detector.feed({ x, y: gravity ? 9.81 : 0, z: 0 }, t, gravity);
     if (ev) events.push({ ...ev, t });
@@ -80,11 +82,11 @@ function strokes(detector, list, { seconds = 2.4, startMs = 110, stopMs = 45, ba
   return events;
 }
 /** Cada sonido debe caer en la frenada de su golpe: después del arranque y antes de que acabe la frenada. */
-function expectOnTheStops(ev, list, { startMs = 110, stopMs = 45 } = {}) {
+function expectOnTheStops(ev, list, { startMs = 110, stopMs = 45, slack = 17 } = {}) {
   expect(ev.length).toBe(list.length);
   ev.forEach((e, i) => {
     expect(e.t).toBeGreaterThanOrEqual(list[i][0] + startMs);
-    expect(e.t).toBeLessThanOrEqual(list[i][0] + startMs + stopMs + 17);
+    expect(e.t).toBeLessThanOrEqual(list[i][0] + startMs + stopMs + slack);
   });
 }
 const every = (n, gap, windup, t0 = 100) => Array.from({ length: n }, (_, k) => [t0 + k * gap, windup]);
@@ -123,20 +125,51 @@ describe('golpe de tambor al aire', () => {
 
   it('funciona con sensores lentos y rápidos', () => {
     const list = every(4, 450, 12);
-    for (const hz of [30, 60, 120]) expect(strokes(new StrokeDetector(), list, { hz, back: 3 }).length).toBe(4);
+    for (const hz of [30, 60, 120]) expectOnTheStops(strokes(new StrokeDetector(), list, { hz, back: 3 }), list, { slack: 1000 / hz + 1 });
   });
 
-  it('golpes hacia el mismo lado no alternan; un vaivén enérgico suena en los dos extremos y alterna', () => {
-    const same = strokes(new StrokeDetector(), every(3, 450, 10), { back: 3 });
+  it('levantar la mano con brío antes de cada golpe no suena, una vez se sabe hacia dónde se golpea', () => {
+    // subir unos 14 cm en 240 ms y frenar arriba pide unos 12 m/s²
+    for (const windup of [6, 15]) for (const gap of [600, 800, 1000]) {
+      const list = every(5, gap, windup, 400);
+      const ev = strokes(new StrokeDetector(), list, { lift: 12, seconds: 5.2 });
+      // el primer levantón no tiene con qué compararse y puede sonar; de ahí en adelante, solo los golpes
+      const firstStop = list[0][0] + 110;
+      expect(ev.filter((e) => e.t < firstStop).length).toBeLessThanOrEqual(1);
+      expectOnTheStops(ev.filter((e) => e.t >= firstStop), list);
+    }
+  });
+
+  it('un golpe suave justo después de uno fuerte también suena', () => {
+    for (const [hard, soft, gap] of [[22, 6, 350], [18, 6, 300], [22, 8, 350]]) {
+      const list = [[200, hard], [200 + gap, soft]];
+      expectOnTheStops(strokes(new StrokeDetector(), list), list);
+      expectOnTheStops(strokes(new StrokeDetector({ bothWays: true }), list), list);
+    }
+  });
+
+  it('la velocidad que traía antes de una pausa del sensor no cuenta', () => {
+    const d = new StrokeDetector();
+    for (let i = 0; i < 8; i++) d.feed({ x: -14, y: 0, z: 0 }, i * 16.7); // el celular va andando
+    expect(d.feed({ x: 0, y: 0, z: 0 }, 5000)).toBe(null);                // la app estuvo oculta 5 s
+    expect(d.feed({ x: 12, y: 0, z: 0 }, 5017)).toBe(null);
+  });
+
+  it('golpes hacia el mismo lado no alternan; en las congas un vaivén enérgico suena en los dos extremos y alterna', () => {
+    const same = strokes(new StrokeDetector({ bothWays: true }), every(3, 450, 10), { back: 3 });
     expect(same.length).toBe(3);
     expect(new Set(same.map((e) => e.dir)).size).toBe(1);
-    const both = shake(new StrokeDetector(), { hz: 2.5, amp: 22, seconds: 2 });
+    const both = shake(new StrokeDetector({ bothWays: true }), { hz: 2.5, amp: 22, seconds: 2 });
     expect(both.length).toBeGreaterThanOrEqual(8); // 2,5 Hz x 2 s = 10 extremos
     expect(both.length).toBeLessThanOrEqual(10);
     for (let i = 1; i < both.length; i++) expect(both[i].dir).toBe(-both[i - 1].dir);
+    // un tambor solo se golpea hacia un lado: del mismo vaivén suena un extremo
+    const one = shake(new StrokeDetector(), { hz: 2.5, amp: 22, seconds: 2 });
+    expect(one.length).toBeGreaterThanOrEqual(4);
+    expect(one.length).toBeLessThanOrEqual(5);
   });
 
-  it('no suena con un movimiento lento, un arranque sin frenada ni el sacudón de un toque', () => {
+  it('no suena con un movimiento lento, un arranque sin frenada ni un sacudón leve', () => {
     expect(shake(new StrokeDetector(), { hz: 1, amp: 6, seconds: 3 }).length).toBe(0);
     const d = new StrokeDetector(), ev = [];
     for (let i = 0; i < 60; i++) { // empujón fuerte hacia un lado que se apaga solo
@@ -145,7 +178,9 @@ describe('golpe de tambor al aire', () => {
     }
     expect(ev.length).toBe(0);
     const j = new StrokeDetector(), jolt = [];
-    for (let i = 0; i < 60; i++) { // toque firme: pico corto y su rebote, sin recorrido
+    // toque suave: pico corto y su rebote, sin recorrido. El sacudón de un toque firme sí
+    // puede pasar el umbral: de ese se encarga main.js, que sabe cuándo hubo un toque.
+    for (let i = 0; i < 60; i++) {
       const u = i * 16.7 - 200;
       const x = u >= 0 && u < 34 ? 9 * Math.sin(Math.PI * u / 34) : u >= 34 && u < 68 ? -7 * Math.sin(Math.PI * (u - 34) / 34) : 0;
       const e = j.feed({ x, y: 0, z: 0 }, i * 16.7);

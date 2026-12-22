@@ -53,7 +53,8 @@ export function guacharaca({ audio, stage, M, buzz }) {
   const setVoice = (lv) => {
     if (!voice) return;
     const now = voice.ctx.currentTime;
-    voice.gain.setTargetAtTime(lv <= 0.01 ? 0 : 0.18 + 0.82 * Math.pow(lv, 0.7), now, 0.025);
+    // el nivel del grupo se pierde al fijar la ganancia a mano: se vuelve a poner
+    voice.gain.setTargetAtTime(lv <= 0.01 ? 0 : (0.18 + 0.82 * Math.pow(lv, 0.7)) * (audio.trim.guiro_largo ?? 1), now, 0.025);
     voice.rate.setTargetAtTime((0.72 + 0.85 * lv) * (tracker.dir > 0 ? 1 : 1.1), now, 0.03);
   };
   const aim = (x, y) => {

@@ -67,7 +67,8 @@ export function wind({ audio, stage, buzz, ui }, cfg) {
     const blow = (attack, fade) => {
       if (cur !== me) return;
       const v = audio.play(sample, { gain: attack ? gain : 0.0001, rate, humanize: 0, wet: voice.wet, offset: attack ? voice.attackAt : voice.loopAt });
-      if (!v) { cur = null; light(-1); return; }
+      // el audio se durmió con la nota puesta: la toma vieja no debe seguir sola al despertar
+      if (!v) { me.v?.stop(0.05); cur = null; light(-1); return; }
       if (!attack) v.gain.setTargetAtTime(gain, v.ctx.currentTime, fade);
       me.v?.stop(0.3);
       me.v = v;

@@ -77,6 +77,8 @@ export class AudioEngine {
     this.last = new Map();
     this.log = []; // últimos golpes, para pruebas
     this.trim = { ...TRIM };
+    this.serial = 0;  // cuenta de golpes tocados
+    this.recent = []; // los últimos, por si hay que retirar alguno
   }
 
   /** Debe llamarse dentro de un toque del usuario (exigencia de iPhone). */
@@ -197,7 +199,7 @@ export class AudioEngine {
     }
     src.start(t, offset + (o.offset ?? 0));
     let stopped = false;
-    return {
+    const voice = {
       gain: g.gain,
       rate: src.playbackRate,
       ctx: c,
@@ -210,6 +212,17 @@ export class AudioEngine {
         src.stop(now + release * 2 + 0.02);
       },
     };
+    this.recent.push({ n: ++this.serial, voice });
+    if (this.recent.length > 12) this.recent.shift();
+    return voice;
+  }
+
+  /** Marca el momento: lo que suene después se puede retirar con `cancelSince`. */
+  mark() { return this.serial; }
+
+  /** Apaga en seco lo que sonó después de la marca. */
+  cancelSince(mark) {
+    for (const r of this.recent) if (r.n > mark) r.voice.stop(0.012);
   }
 }
 

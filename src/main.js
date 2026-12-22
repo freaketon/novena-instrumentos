@@ -192,7 +192,12 @@ canvas.addEventListener('pointerdown', (e) => {
     x: e.clientX, y: e.clientY, t: e.timeStamp, missed: !hit,
   };
   // el sacudón de un toque firme puede llegar antes que el toque: si ya sonó, no suena otra vez
-  if (!(current.shakeMode === 'golpe' && performance.now() - lastStroke < 90)) current.hit(info.zone, info);
+  // si el dedo cayó donde ya sonó, no suena otra vez; si cayó en otra parte, manda el dedo
+  const jolted = current.shakeMode === 'golpe' && performance.now() - lastStroke < 90;
+  if (!jolted || !(info.missed || info.zone === strokeZone)) {
+    if (jolted) audio.cancelSince(strokeMark);
+    current.hit(info.zone, info);
+  }
   held.set(e.pointerId, info.zone);
   if (current.dragMove) drags.set(e.pointerId, true);
 }, { passive: false });
@@ -225,6 +230,8 @@ window.addEventListener('blur', letGo);
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) {
   document.addEventListener(ev, () => audio.wake(), { capture: true, passive: true });
 }
+// cualquier toque sacude el celular, también en un botón o en el carrusel
+document.addEventListener('pointerdown', () => { lastTouch = performance.now(); }, { capture: true, passive: true });
 
 // no hacer zoom ni menús mientras se toca
 for (const ev of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) {
@@ -245,7 +252,7 @@ const shaker = new ShakeDetector();
 const striker = new StrokeDetector(); // tambores: un golpe al aire
 app.shaker = shaker;
 app.striker = striker;
-let lastTouch = -1e9, lastStroke = -1e9;
+let lastTouch = -1e9, lastStroke = -1e9, strokeZone = null, strokeMark = 0, strokeFor = null;
 function onMotion(e) {
   if (!audio.ctx) return;
   const pure = e.acceleration && e.acceleration.x !== null;
@@ -253,11 +260,20 @@ function onMotion(e) {
   if (!a) return;
   // los dos detectores reciben todo, para que ninguno arranque con datos viejos al cambiar de instrumento
   const t = e.timeStamp || performance.now();
+  if (strokeFor !== current) { // cada instrumento arranca sin el lado ni la fuerza del anterior
+    strokeFor = current;
+    striker.bothWays = !!current?.strokeBothWays;
+    striker.reset();
+  }
   const soft = shaker.feed(a, t, !pure), hard = striker.feed(a, t, !pure);
   if (!current?.shake) return;
   if (current.shakeMode === 'golpe') {
     // un toque firme en la pantalla sacude el celular: ese sacudón no es otro golpe
-    if (hard && performance.now() - lastTouch > 160) { lastStroke = performance.now(); current.shake(hard); }
+    if (hard && performance.now() - lastTouch > 160) {
+      lastStroke = performance.now();
+      strokeMark = audio.mark();
+      strokeZone = current.shake(hard) ?? null; // qué parte sonó, por si llega el dedo enseguida
+    }
   } else if (soft) current.shake(soft);
 }
 async function enableMotion() {
@@ -330,7 +346,7 @@ async function keepAwake() {
   } catch {}
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { letGo(); return; }
+  if (document.hidden) { letGo(); striker.reset(); return; }
   audio.wake();
   if ($('#start').classList.contains('gone')) keepAwake();
 });

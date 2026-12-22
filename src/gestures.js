@@ -16,22 +16,39 @@
  * blanda, no suena. Un vaivén parejo frena igual en los dos extremos y suena en ambos.
  */
 export class StrokeDetector {
-  constructor({ threshold = 10, minSpeed = 0.22, memoryMs = 300, refractoryMs = 110, maxAccel = 42, maxSpeed = 1.6, bar = 0.6, barMs = 600 } = {}) {
-    Object.assign(this, { threshold, minSpeed, memoryMs, refractoryMs, maxAccel, maxSpeed, bar, barMs });
+  /**
+   * Un tambor se golpea hacia un solo lado. La mano que regresa o se levanta para el golpe
+   * siguiente también frena, hacia el lado contrario: esa frenada solo cuenta si es bastante
+   * más fuerte que los golpes que se vienen dando (`takeover`), y entonces el lado cambia.
+   * Con `bothWays` suenan los dos extremos de un vaivén (las congas: ida y vuelta).
+   */
+  constructor({ threshold = 10, minSpeed = 0.22, memoryMs = 300, refractoryMs = 110, maxAccel = 42, maxSpeed = 1.6, bar = 0.6, barMs = 600, bothWays = false, takeover = 1.25, sideMs = 2500, refMs = 3000 } = {}) {
+    Object.assign(this, { threshold, minSpeed, memoryMs, refractoryMs, maxAccel, maxSpeed, bar, barMs, bothWays, takeover, sideMs, refMs });
+    this.flip = 1;
+    this.reset();
+  }
+
+  /** Olvida lo que traía: al cambiar de instrumento o al volver a la app. */
+  reset() {
     this.peak = 0;          // lo más fuerte del último golpe
+    this.ref = 0;           // qué tan fuerte se viene golpeando
     this.gravity = [0, 0, 0];
+    this.primed = false;
     this.v = [0, 0, 0];     // velocidad estimada, m/s
     this.armed = true;      // una sola vez por frenada
     this.brake = 0;         // velocidad que traía al empezar a frenar
     this.lastFire = -Infinity;
-    this.lastDir = null;
-    this.flip = 1;
+    this.lastDir = null;    // hacia dónde frenó el último golpe
+    this.lastT = undefined;
   }
 
   /** Mismos datos que ShakeDetector.feed. Devuelve null o { intensity, dir }. */
   feed(a, t, includesGravity = false) {
     let x = a.x || 0, y = a.y || 0, z = a.z || 0;
-    const dt = Math.min(200, Math.max(1, t - (this.lastT ?? t - 16.7)));
+    const gap = t - (this.lastT ?? t - 16.7);
+    // el sensor estuvo parado (app en segundo plano): la velocidad que se traía ya no vale
+    if (gap > 250 || gap < 0) { this.v = [0, 0, 0]; this.brake = 0; }
+    const dt = Math.min(200, Math.max(1, gap));
     this.lastT = t;
     if (includesGravity) {
       const k = Math.exp(-dt / 160);
@@ -46,19 +63,34 @@ export class StrokeDetector {
     const against = mag > 0 ? -(x * v[0] + y * v[1] + z * v[2]) / mag : 0;
     // la frenada se mide por la velocidad con que empezó: al cruzar el umbral ya se gastó una parte
     this.brake = against > 0 ? Math.max(this.brake, against) : 0;
-    const keep = Math.exp(-dt / this.memoryMs), h = dt / 1000;
+    // La velocidad se olvida con el tiempo para que no se acumule el error del sensor, pero
+    // casi no durante el gesto: si se olvidara parte del arranque, la frenada dejaría una
+    // velocidad de sobra en contra, y un golpe suave justo después no se vería.
+    const keep = Math.exp(-dt / (mag < this.threshold * 0.5 ? this.memoryMs : this.memoryMs * 5)), h = dt / 1000;
     v[0] = (v[0] + x * h) * keep; v[1] = (v[1] + y * h) * keep; v[2] = (v[2] + z * h) * keep;
+    // una mano no pasa de unos metros por segundo: más que eso es error acumulado del sensor
+    const sp = Math.hypot(v[0], v[1], v[2]);
+    if (sp > 4) { v[0] *= 4 / sp; v[1] *= 4 / sp; v[2] *= 4 / sp; }
 
     if (mag < this.threshold * 0.5) { this.armed = true; return null; }
-    if (!this.armed) { this.peak = Math.max(this.peak, mag); return null; } // sigue el mismo golpe
-    const need = Math.max(this.threshold, this.bar * this.peak * Math.exp(-(t - this.lastFire) / this.barMs));
+    if (!this.armed) { this.peak = Math.max(this.peak, mag); this.ref = Math.max(this.ref, mag); return null; } // sigue el mismo golpe
+    const age = t - this.lastFire, dir = [x / mag, y / mag, z / mag], d = this.lastDir;
+    const opposite = !!d && age < this.sideMs && dir[0] * d[0] + dir[1] * d[1] + dir[2] * d[2] < 0;
+    // Hacia el mismo lado que el último golpe es otro golpe, por suave que sea. Hacia el lado
+    // contrario es la vuelta de la mano, salvo que venga con fuerza.
+    let need = this.threshold;
+    if (opposite) {
+      need = Math.max(need, this.bothWays
+        ? this.bar * this.peak * Math.exp(-age / this.barMs)
+        : this.takeover * this.ref * Math.exp(-age / this.refMs));
+    }
     if (mag < need || this.brake < this.minSpeed) return null;
-    if (t - this.lastFire < this.refractoryMs) return null;
+    if (age < this.refractoryMs) return null;
     this.armed = false;
     this.lastFire = t;
     this.peak = mag;
-    const dir = [x / mag, y / mag, z / mag], d = this.lastDir;
-    if (d && dir[0] * d[0] + dir[1] * d[1] + dir[2] * d[2] < 0) this.flip = -this.flip;
+    this.ref = Math.max(mag, this.ref * Math.exp(-age / this.refMs));
+    if (opposite) this.flip = -this.flip;
     this.lastDir = dir;
     // la fuerza del golpe es sobre todo la velocidad que se frena
     const n = Math.max((this.brake - this.minSpeed) / (this.maxSpeed - this.minSpeed), (mag - this.threshold) / (this.maxAccel - this.threshold));
