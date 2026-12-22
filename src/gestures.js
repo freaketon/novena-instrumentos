@@ -18,12 +18,21 @@
 export class StrokeDetector {
   /**
    * Un tambor se golpea hacia un solo lado. La mano que regresa o se levanta para el golpe
-   * siguiente también frena, hacia el lado contrario: esa frenada solo cuenta si es bastante
-   * más fuerte que los golpes que se vienen dando (`takeover`), y entonces el lado cambia.
+   * siguiente también frena, hacia el lado contrario, y esa frenada no debe sonar.
+   *
+   * Cuando el golpe va hacia abajo, la gravedad dice cuál es cuál: frenar una bajada es el
+   * golpe y frenar una subida es la mano que se levanta. Eso se lee del tamaño de la lectura
+   * con gravedad, que crece al frenar una bajada y se encoge al frenar una subida, así que no
+   * depende del signo con que cada celular entrega los ejes.
+   *
+   * Cuando el golpe va de lado o hacia el frente no hay cómo saberlo: el lado lo fija el
+   * primer golpe, y la frenada contraria solo cuenta si es bastante más fuerte que los
+   * golpes que se vienen dando (`takeover`); entonces el lado cambia.
+   *
    * Con `bothWays` suenan los dos extremos de un vaivén (las congas: ida y vuelta).
    */
-  constructor({ threshold = 10, minSpeed = 0.22, memoryMs = 300, refractoryMs = 110, maxAccel = 42, maxSpeed = 1.6, bar = 0.6, barMs = 600, bothWays = false, takeover = 1.25, sideMs = 2500, refMs = 3000 } = {}) {
-    Object.assign(this, { threshold, minSpeed, memoryMs, refractoryMs, maxAccel, maxSpeed, bar, barMs, bothWays, takeover, sideMs, refMs });
+  constructor({ threshold = 10, minSpeed = 0.22, memoryMs = 300, refractoryMs = 110, maxAccel = 42, maxSpeed = 1.6, bar = 0.6, barMs = 600, bothWays = false, takeover = 1.25, sideMs = 2500, refMs = 3000, plumb = 0.4 } = {}) {
+    Object.assign(this, { threshold, minSpeed, memoryMs, refractoryMs, maxAccel, maxSpeed, bar, barMs, bothWays, takeover, sideMs, refMs, plumb });
     this.flip = 1;
     this.reset();
   }
@@ -34,6 +43,7 @@ export class StrokeDetector {
     this.ref = 0;           // qué tan fuerte se viene golpeando
     this.gravity = [0, 0, 0];
     this.primed = false;
+    this.rest = null;       // la gravedad, promediada despacio
     this.v = [0, 0, 0];     // velocidad estimada, m/s
     this.armed = true;      // una sola vez por frenada
     this.brake = 0;         // velocidad que traía al empezar a frenar
@@ -42,9 +52,14 @@ export class StrokeDetector {
     this.lastT = undefined;
   }
 
-  /** Mismos datos que ShakeDetector.feed. Devuelve null o { intensity, dir }. */
-  feed(a, t, includesGravity = false) {
+  /**
+   * Mismos datos que ShakeDetector.feed, más `total`: la lectura con gravedad del mismo
+   * instante, cuando `a` viene sin ella. Devuelve null o { intensity, dir }.
+   */
+  feed(a, t, includesGravity = false, total = null) {
     let x = a.x || 0, y = a.y || 0, z = a.z || 0;
+    const raw = includesGravity ? [x, y, z]
+      : total && total.x !== null && total.x !== undefined ? [total.x || 0, total.y || 0, total.z || 0] : null;
     const gap = t - (this.lastT ?? t - 16.7);
     // el sensor estuvo parado (app en segundo plano): la velocidad que se traía ya no vale
     if (gap > 250 || gap < 0) { this.v = [0, 0, 0]; this.brake = 0; }
@@ -59,6 +74,23 @@ export class StrokeDetector {
       x -= this.gravity[0]; y -= this.gravity[1]; z -= this.gravity[2];
     }
     const mag = Math.hypot(x, y, z), v = this.v;
+    // Parte vertical de la aceleración, de -1 a 1: positiva si empuja hacia arriba (frena una
+    // bajada), negativa si empuja hacia abajo (frena una subida). null si no se sabe.
+    let vert = null;
+    if (raw && mag > 0) {
+      const G = 9.81;
+      let up;
+      if (includesGravity) {
+        // sin lectura limpia, la gravedad es el promedio lento de lo que marca el sensor
+        const k = Math.exp(-dt / 1000), r = this.rest ?? (this.rest = raw.slice());
+        for (let i = 0; i < 3; i++) r[i] = k * r[i] + (1 - k) * raw[i];
+        const g = Math.hypot(r[0], r[1], r[2]);
+        if (g > 6 && g < 13) up = ((raw[0] - r[0]) * r[0] + (raw[1] - r[1]) * r[1] + (raw[2] - r[2]) * r[2]) / g;
+      } else {
+        up = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2] - mag * mag - G * G) / (2 * G);
+      }
+      if (up !== undefined) vert = Math.max(-1, Math.min(1, up / mag));
+    }
     // velocidad que se trae en contra de esta aceleración, antes de sumarla
     const against = mag > 0 ? -(x * v[0] + y * v[1] + z * v[2]) / mag : 0;
     // la frenada se mide por la velocidad con que empezó: al cruzar el umbral ya se gastó una parte
@@ -75,11 +107,15 @@ export class StrokeDetector {
     if (mag < this.threshold * 0.5) { this.armed = true; return null; }
     if (!this.armed) { this.peak = Math.max(this.peak, mag); this.ref = Math.max(this.ref, mag); return null; } // sigue el mismo golpe
     const age = t - this.lastFire, dir = [x / mag, y / mag, z / mag], d = this.lastDir;
-    const opposite = !!d && age < this.sideMs && dir[0] * d[0] + dir[1] * d[1] + dir[2] * d[2] < 0;
-    // Hacia el mismo lado que el último golpe es otro golpe, por suave que sea. Hacia el lado
-    // contrario es la vuelta de la mano, salvo que venga con fuerza.
+    let opposite = !!d && age < this.sideMs && dir[0] * d[0] + dir[1] * d[1] + dir[2] * d[2] < 0;
     let need = this.threshold;
-    if (opposite) {
+    if (!this.bothWays && vert !== null && Math.abs(vert) >= this.plumb) {
+      // el golpe va hacia abajo: la gravedad decide
+      if (vert < 0) return null; // frena una subida: es la mano que se levanta o regresa
+      opposite = false;          // frena una bajada: es el golpe, venga de donde venga el anterior
+    } else if (opposite) {
+      // Hacia el mismo lado que el último golpe es otro golpe, por suave que sea. Hacia el
+      // lado contrario es la vuelta de la mano, salvo que venga con fuerza.
       need = Math.max(need, this.bothWays
         ? this.bar * this.peak * Math.exp(-age / this.barMs)
         : this.takeover * this.ref * Math.exp(-age / this.refMs));

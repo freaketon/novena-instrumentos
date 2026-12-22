@@ -231,7 +231,11 @@ for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) {
   document.addEventListener(ev, () => audio.wake(), { capture: true, passive: true });
 }
 // cualquier toque sacude el celular, también en un botón o en el carrusel
-document.addEventListener('pointerdown', () => { lastTouch = performance.now(); }, { capture: true, passive: true });
+document.addEventListener('pointerdown', (e) => {
+  lastTouch = performance.now();
+  // el sacudón de un toque en un botón alcanzó a sonar como golpe: se retira
+  if (e.target !== canvas && lastTouch - lastStroke < 90) audio.cancelSince(strokeMark);
+}, { capture: true, passive: true });
 
 // no hacer zoom ni menús mientras se toca
 for (const ev of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) {
@@ -265,7 +269,7 @@ function onMotion(e) {
     striker.bothWays = !!current?.strokeBothWays;
     striker.reset();
   }
-  const soft = shaker.feed(a, t, !pure), hard = striker.feed(a, t, !pure);
+  const soft = shaker.feed(a, t, !pure), hard = striker.feed(a, t, !pure, pure ? e.accelerationIncludingGravity : null);
   if (!current?.shake) return;
   if (current.shakeMode === 'golpe') {
     // un toque firme en la pantalla sacude el celular: ese sacudón no es otro golpe

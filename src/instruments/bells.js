@@ -69,7 +69,7 @@ export function cencerro({ audio, stage, M, buzz }) {
   };
 
   return {
-    id: 'cencerro', name: 'Cencerro', hint: 'Golpea al aire con el celular o toca el cencerro',
+    id: 'cencerro', name: 'Cencerro', hint: 'Golpea al aire, hacia abajo, o toca el cencerro',
     hintTouch: 'Cerca de la boca suena abierto; junto al asa, seco', shakeMode: 'golpe',
     group, sounds: ['cencerro', 'cencerro_tapa'], defaultZone: 'boca', elevation: 12,
     hit(zone, info) { strike(zone, info.strength, info.missed ? null : info.point); },

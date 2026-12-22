@@ -66,7 +66,7 @@ export function tamborcito({ audio, stage, M, buzz }) {
   const pulse = headPulse(skin), body = new Spring(320, 14);
 
   return {
-    id: 'tamborcito', name: 'Tamborcito', short: 'Tambor', hint: 'Golpea al aire con el celular o toca el parche',
+    id: 'tamborcito', name: 'Tamborcito', short: 'Tambor', hint: 'Golpea al aire, hacia abajo, o toca el parche',
     hintTouch: 'Toca el parche o el aro dorado', shakeMode: 'golpe',
     group, sounds: ['tambor', 'aro'], defaultZone: 'parche', elevation: 14,
     shake(ev) { this.hit('parche', { strength: ev.intensity }); return 'parche'; },
@@ -117,7 +117,7 @@ export function caja({ audio, stage, M, buzz }) {
   const pulse = headPulse(skin), body = new Spring(320, 14);
 
   return {
-    id: 'caja', name: 'Caja vallenata', short: 'Caja', hint: 'Golpea al aire con el celular o toca el parche',
+    id: 'caja', name: 'Caja vallenata', short: 'Caja', hint: 'Golpea al aire, hacia abajo, o toca el parche',
     hintTouch: 'Centro para el golpe abierto, borde para el repique', shakeMode: 'golpe',
     group, sounds: ['caja', 'caja_tapa', 'aro'], defaultZone: 'parche', elevation: 14,
     shake(ev) { this.hit('parche', { strength: ev.intensity }); return 'parche'; },
@@ -227,7 +227,7 @@ export function tambora({ audio, stage, M, buzz }) {
   const pulse = headPulse(skin), body = new Spring(260, 12);
 
   return {
-    id: 'tambora', name: 'Tambora', hint: 'Golpea al aire con el celular o toca el parche',
+    id: 'tambora', name: 'Tambora', hint: 'Golpea al aire, hacia abajo, o toca el parche',
     hintTouch: 'Parche para el golpe grave, madera para el paloteo', shakeMode: 'golpe',
     group, sounds: ['tambora', 'tambora_grave', 'palo'], defaultZone: 'parche', elevation: 14,
     shake(ev) { this.hit('parche', { strength: ev.intensity }); return 'parche'; },

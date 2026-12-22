@@ -63,7 +63,17 @@ describe('ShakeDetector', () => {
  * `startMs`, y frena en `stopMs` exactamente la velocidad que ganó. `back` es la fuerza del
  * regreso de la mano (0 = se queda abajo): arranca hacia atrás y frena arriba.
  */
-function strokes(detector, list, { seconds = 2.4, startMs = 110, stopMs = 45, back = 0, backMs = 150, lift = 0, liftMs = 120, hold = 60, gravity = false, hz = 60 } = {}) {
+// Cómo llega el golpe al detector. El golpe va por x: negativo arranca, positivo frena.
+// `down` lo pone hacia abajo, con la gravedad a la vista en las tres formas en que un
+// celular la entrega: lectura limpia más lectura con gravedad (Android), lo mismo con los
+// ejes al revés (iPhone) y solo la lectura con gravedad.
+const G = 9.81;
+const WAYS = {
+  android: (x) => ({ a: { x, y: 0, z: 0 }, g: false, total: { x: x + G, y: 0, z: 0 } }),
+  iphone: (x) => ({ a: { x: -x, y: 0, z: 0 }, g: false, total: { x: -(x + G), y: 0, z: 0 } }),
+  soloConGravedad: (x) => ({ a: { x: x + G, y: 0, z: 0 }, g: true, total: null }),
+};
+function strokes(detector, list, { seconds = 2.4, startMs = 110, stopMs = 45, back = 0, backMs = 150, lift = 0, liftMs = 120, hold = 60, gravity = false, hz = 60, down = null } = {}) {
   const half = (u, ms, amp) => (u >= 0 && u < ms ? amp * Math.sin(Math.PI * u / ms) : 0);
   const events = [];
   for (let i = 0; i < seconds * hz; i++) {
@@ -76,7 +86,8 @@ function strokes(detector, list, { seconds = 2.4, startMs = 110, stopMs = 45, ba
       // levantar la mano antes del golpe: sube, frena arriba y espera un momento
       if (lift) x += half(u + hold + 2 * liftMs, liftMs, lift) - half(u + hold + liftMs, liftMs, lift);
     }
-    const ev = detector.feed({ x, y: gravity ? 9.81 : 0, z: 0 }, t, gravity);
+    const w = down && WAYS[down](x);
+    const ev = down ? detector.feed(w.a, t, w.g, w.total) : detector.feed({ x, y: gravity ? 9.81 : 0, z: 0 }, t, gravity);
     if (ev) events.push({ ...ev, t });
   }
   return events;
@@ -128,7 +139,36 @@ describe('golpe de tambor al aire', () => {
     for (const hz of [30, 60, 120]) expectOnTheStops(strokes(new StrokeDetector(), list, { hz, back: 3 }), list, { slack: 1000 / hz + 1 });
   });
 
-  it('levantar la mano con brío antes de cada golpe no suena, una vez se sabe hacia dónde se golpea', () => {
+  it('golpeando hacia abajo, levantar la mano nunca suena, por fuerte que se levante', () => {
+    for (const down of ['android', 'iphone', 'soloConGravedad']) for (const windup of [6, 12, 18]) for (const lift of [12, 16, 20]) for (const gap of [600, 1000]) {
+      const list = every(5, gap, windup, 400);
+      expectOnTheStops(strokes(new StrokeDetector(), list, { lift, down, seconds: 5.2 }), list);
+      // tras una pausa larga tampoco se engancha al levantón
+      const paused = list.map(([t0, w], k) => [k >= 3 ? t0 + 3000 : t0, w]);
+      expectOnTheStops(strokes(new StrokeDetector(), paused, { lift, down, seconds: 8.4 }), paused);
+    }
+    // levantar el celular y nada más: no suena
+    for (const down of ['android', 'iphone', 'soloConGravedad']) {
+      const d = new StrokeDetector(), ev = [];
+      for (let i = 0; i < 90; i++) {
+        const u = i * 16.7 - 300, x = (u >= 0 && u < 120 ? 20 * Math.sin(Math.PI * u / 120) : 0) - (u >= 120 && u < 240 ? 20 * Math.sin(Math.PI * (u - 120) / 120) : 0);
+        const w = WAYS[down](x), e = d.feed(w.a, i * 16.7, w.g, w.total);
+        if (e) ev.push(e);
+      }
+      expect(ev.length).toBe(0);
+    }
+  });
+
+  it('golpeando hacia abajo: suave después de fuerte, y regreso rápido de la mano', () => {
+    for (const down of ['android', 'iphone']) {
+      const list = [[200, 22], [550, 6]];
+      expectOnTheStops(strokes(new StrokeDetector(), list, { down }), list);
+      const fast = every(4, 400, 12);
+      expectOnTheStops(strokes(new StrokeDetector(), fast, { down, back: 18, backMs: 100 }), fast);
+    }
+  });
+
+  it('de lado, levantar la mano con brío no suena una vez se sabe hacia dónde se golpea', () => {
     // subir unos 14 cm en 240 ms y frenar arriba pide unos 12 m/s²
     for (const windup of [6, 15]) for (const gap of [600, 800, 1000]) {
       const list = every(5, gap, windup, 400);
@@ -145,6 +185,39 @@ describe('golpe de tambor al aire', () => {
       const list = [[200, hard], [200 + gap, soft]];
       expectOnTheStops(strokes(new StrokeDetector(), list), list);
       expectOnTheStops(strokes(new StrokeDetector({ bothWays: true }), list), list);
+    }
+  });
+
+  it('no suena con el celular quieto, girando la muñeca ni caminando', () => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+    const count = (f, seconds, gravity) => {
+      const d = new StrokeDetector(); let n = 0;
+      for (let i = 0; i < seconds * 60; i++) { const t = i / 60 * 1000; if (d.feed(f(t), t, gravity)) n++; }
+      return n;
+    };
+    expect(count(() => ({ x: rnd() * 1.5, y: rnd() * 1.5, z: rnd() * 1.5 }), 6, false)).toBe(0);
+    // la gravedad cambia de eje al girar el celular, despacio y rápido
+    expect(count((t) => ({ x: G * Math.sin(t / 1000), y: G * Math.cos(t / 1000), z: rnd() }), 8, true)).toBe(0);
+    expect(count((t) => { const a = 0.8 * Math.sin(2 * Math.PI * t / 700); return { x: G * Math.sin(a), y: G * Math.cos(a), z: 0 }; }, 6, true)).toBe(0);
+    // paso: golpe de talón hacia arriba y su rebote
+    expect(count((t) => { const u = t % 550; return { x: 0, y: G + (u < 60 ? 14 * Math.sin(Math.PI * u / 60) : u < 180 ? -7 * Math.sin(Math.PI * (u - 60) / 120) : 0), z: 0 }; }, 5, true)).toBe(0);
+  });
+
+  it('la mano que tiembla al frenar no repite el golpe', () => {
+    for (const opts of [{}, { bothWays: true }]) {
+      const d = new StrokeDetector(opts), at = [];
+      const half = (u, ms, amp) => (u >= 0 && u < ms ? amp * Math.sin(Math.PI * u / ms) : 0);
+      for (let i = 0; i < 156; i++) {
+        const t = i / 60 * 1000; let x = 0;
+        for (const t0 of [300, 800, 1300, 1800]) {
+          const u = t - t0;
+          x += -half(u, 110, 14) + half(u - 110, 45, 14 * 110 / 45);
+          if (u > 155 && u < 500) x -= 0.4 * 34 * Math.exp(-(u - 155) / 80) * Math.sin(2 * Math.PI * 12 * (u - 155) / 1000);
+        }
+        if (d.feed({ x, y: 0, z: 0 }, t)) at.push(t);
+      }
+      expect(at.length).toBe(4);
     }
   });
 
