@@ -6,17 +6,23 @@
  * las semillas chocan una vez al ir y otra al volver.
  */
 /**
- * Golpe de tambor al aire. Un golpe tiene dos empujones: el arranque del movimiento hacia
- * un lado y la frenada seca hacia el otro. El tambor debe sonar en la frenada, que es donde
- * la mano siente el golpe, así que solo cuenta un empujón fuerte que viene justo después
- * de otro en sentido contrario. El arranque nunca suena, por fuerte que sea.
+ * Golpe de tambor al aire. La mano arranca hacia un lado y frena en seco: el tambor debe
+ * sonar en esa frenada, que es donde se siente el golpe, y nunca en el arranque. Para
+ * distinguirlas se lleva una estimación de la velocidad del celular (la aceleración
+ * acumulada, con olvido): frenar es acelerar fuerte en contra de la velocidad que se trae.
+ * Arrancar es acelerar desde quieto o a favor del movimiento, y eso no suena por fuerte
+ * que sea. Después de cada golpe la vara queda alta un momento, en proporción a lo seco
+ * que fue: así la media vuelta de la mano arriba, que también es una frenada pero más
+ * blanda, no suena. Un vaivén parejo frena igual en los dos extremos y suena en ambos.
  */
 export class StrokeDetector {
-  constructor({ threshold = 12, track = 3.5, refractoryMs = 150, windowMs = 400, maxAccel = 42 } = {}) {
-    Object.assign(this, { threshold, track, refractoryMs, windowMs, maxAccel });
+  constructor({ threshold = 10, minSpeed = 0.22, memoryMs = 300, refractoryMs = 110, maxAccel = 42, maxSpeed = 1.6, bar = 0.6, barMs = 600 } = {}) {
+    Object.assign(this, { threshold, minSpeed, memoryMs, refractoryMs, maxAccel, maxSpeed, bar, barMs });
+    this.peak = 0;          // lo más fuerte del último golpe
     this.gravity = [0, 0, 0];
-    this.cur = null;  // empujón en curso: { dir, t, peak, fired }
-    this.prev = null; // el anterior, en sentido contrario
+    this.v = [0, 0, 0];     // velocidad estimada, m/s
+    this.armed = true;      // una sola vez por frenada
+    this.brake = 0;         // velocidad que traía al empezar a frenar
     this.lastFire = -Infinity;
     this.lastDir = null;
     this.flip = 1;
@@ -25,9 +31,9 @@ export class StrokeDetector {
   /** Mismos datos que ShakeDetector.feed. Devuelve null o { intensity, dir }. */
   feed(a, t, includesGravity = false) {
     let x = a.x || 0, y = a.y || 0, z = a.z || 0;
+    const dt = Math.min(200, Math.max(1, t - (this.lastT ?? t - 16.7)));
+    this.lastT = t;
     if (includesGravity) {
-      const dt = Math.min(200, Math.max(1, t - (this.lastT ?? t - 16.7)));
-      this.lastT = t;
       const k = Math.exp(-dt / 160);
       if (!this.primed) { this.gravity = [x, y, z]; this.primed = true; }
       this.gravity[0] = k * this.gravity[0] + (1 - k) * x;
@@ -35,33 +41,28 @@ export class StrokeDetector {
       this.gravity[2] = k * this.gravity[2] + (1 - k) * z;
       x -= this.gravity[0]; y -= this.gravity[1]; z -= this.gravity[2];
     }
-    const mag = Math.hypot(x, y, z);
-    if (mag < this.track) {
-      // quieto un rato: lo que venga después es un movimiento nuevo
-      if (this.cur && t - this.cur.t > this.windowMs) { this.cur = null; this.prev = null; }
-      return null;
-    }
-    const dir = [x / mag, y / mag, z / mag];
-    const c = this.cur;
-    if (!c) this.cur = { dir, t, peak: mag, fired: false };
-    else if (dir[0] * c.dir[0] + dir[1] * c.dir[1] + dir[2] * c.dir[2] < 0) {
-      this.prev = c;
-      this.cur = { dir, t, peak: mag, fired: false };
-    } else { c.t = t; c.peak = Math.max(c.peak, mag); }
+    const mag = Math.hypot(x, y, z), v = this.v;
+    // velocidad que se trae en contra de esta aceleración, antes de sumarla
+    const against = mag > 0 ? -(x * v[0] + y * v[1] + z * v[2]) / mag : 0;
+    // la frenada se mide por la velocidad con que empezó: al cruzar el umbral ya se gastó una parte
+    this.brake = against > 0 ? Math.max(this.brake, against) : 0;
+    const keep = Math.exp(-dt / this.memoryMs), h = dt / 1000;
+    v[0] = (v[0] + x * h) * keep; v[1] = (v[1] + y * h) * keep; v[2] = (v[2] + z * h) * keep;
 
-    const now = this.cur;
-    if (mag < this.threshold || now.fired) return null;
-    if (!this.prev || t - this.prev.t > this.windowMs) return null; // es el arranque, no la frenada
+    if (mag < this.threshold * 0.5) { this.armed = true; return null; }
+    if (!this.armed) { this.peak = Math.max(this.peak, mag); return null; } // sigue el mismo golpe
+    const need = Math.max(this.threshold, this.bar * this.peak * Math.exp(-(t - this.lastFire) / this.barMs));
+    if (mag < need || this.brake < this.minSpeed) return null;
     if (t - this.lastFire < this.refractoryMs) return null;
-    now.fired = true;
+    this.armed = false;
     this.lastFire = t;
-    const d = this.lastDir;
+    this.peak = mag;
+    const dir = [x / mag, y / mag, z / mag], d = this.lastDir;
     if (d && dir[0] * d[0] + dir[1] * d[1] + dir[2] * d[2] < 0) this.flip = -this.flip;
     this.lastDir = dir;
-    // suena al cruzar el umbral, sin esperar el pico; la fuerza se estima también por el arranque
-    const force = Math.max(mag, this.prev.peak * 1.6);
-    const intensity = Math.min(1, Math.max(0, (force - this.threshold) / (this.maxAccel - this.threshold)));
-    return { intensity: 0.35 + 0.65 * intensity, dir: this.flip };
+    // la fuerza del golpe es sobre todo la velocidad que se frena
+    const n = Math.max((this.brake - this.minSpeed) / (this.maxSpeed - this.minSpeed), (mag - this.threshold) / (this.maxAccel - this.threshold));
+    return { intensity: 0.35 + 0.65 * Math.min(1, Math.max(0, n)), dir: this.flip };
   }
 }
 
