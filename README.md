@@ -66,8 +66,11 @@ Tecnología: Vite, Three.js y Web Audio. Sin servidor ni cuentas.
 10. La portada muestra el sello de la versión publicada.
 11. En tamborcito, caja, congas, tambora y cencerro, un golpe al aire con el celular da un
     solo sonido, en la frenada. No suenan el arranque, el regreso de la mano, el celular
-    quieto ni el sacudón de un toque en la pantalla. Si el celular negó el permiso de
-    movimiento, estos instrumentos ofrecen el mismo botón del criterio 9.
+    quieto ni el sacudón de un toque en la pantalla. Un tambor suena hacia un solo lado; en
+    las congas la ida suena la conga y la vuelta la tumba. Un golpe suave después de uno
+    fuerte también suena. Si el dedo toca otra parte del instrumento justo después del
+    sacudón, suena lo que tocó el dedo. Si el celular negó el permiso de movimiento, estos
+    instrumentos ofrecen el mismo botón del criterio 9.
 12. La quena da sus seis notas y la trompeta sus ocho, cada una afinada, con al menos 70 px
     entre notas en 375 × 812 y en 812 × 375. Se comportan como la flautica (criterio 8) y
     ni el instrumento ni sus notas quedan debajo del botón de volver.
