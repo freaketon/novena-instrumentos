@@ -22,8 +22,8 @@ export class StrokeDetector {
    *
    * Cuando el golpe va hacia abajo, la gravedad dice cuál es cuál: frenar una bajada es el
    * golpe y frenar una subida es la mano que se levanta. La gravedad es la diferencia entre
-   * la lectura con gravedad y la limpia, promediada un momento para que no importe si una
-   * de las dos llega un cuadro tarde. El resultado es el mismo en iPhone y en Android, que
+   * la lectura con gravedad y la limpia, promediada cuando no cuadra, para que no importe si
+   * una de las dos llega un cuadro tarde. El resultado es el mismo en iPhone y en Android, que
    * entregan los ejes al revés, porque cada uno voltea las dos lecturas a la vez.
    *
    * Cuando el golpe va de lado o hacia el frente no hay cómo saberlo: el lado lo fija el
@@ -52,6 +52,7 @@ export class StrokeDetector {
     this.lastDir = null;    // hacia dónde frenó el último golpe
     this.lastT = undefined;
     this.before = null;     // cómo estaba antes del último golpe, por si hay que olvidarlo
+    this.deaf = false;
   }
 
   /**
@@ -62,6 +63,7 @@ export class StrokeDetector {
     if (!this.before) return;
     Object.assign(this, this.before);
     this.before = null;
+    this.deaf = true; // lo que queda de ese sacudón tampoco cuenta como fuerza
   }
 
   /**
@@ -98,8 +100,12 @@ export class StrokeDetector {
         const g = Math.hypot(r[0], r[1], r[2]);
         if (g > 6 && g < 13) up = ((raw[0] - r[0]) * r[0] + (raw[1] - r[1]) * r[1] + (raw[2] - r[2]) * r[2]) / g;
       } else {
-        // con lectura limpia, la gravedad es lo que le falta para llegar a la otra lectura
-        const k = Math.exp(-dt / 300), now = [raw[0] - x, raw[1] - y, raw[2] - z], r = this.rest ?? (this.rest = now.slice());
+        // Con lectura limpia, la gravedad es lo que le falta para llegar a la otra lectura.
+        // Si esa diferencia mide lo que mide la gravedad, las dos lecturas son del mismo
+        // instante y se le cree enseguida: así sigue el giro de la muñeca. Si no, una llegó
+        // tarde, y se promedia despacio para que el desfase no la tuerza.
+        const now = [raw[0] - x, raw[1] - y, raw[2] - z], r = this.rest ?? (this.rest = now.slice());
+        const k = Math.exp(-dt / (Math.abs(Math.hypot(now[0], now[1], now[2]) - 9.81) < 1 ? 30 : 300));
         for (let i = 0; i < 3; i++) r[i] = k * r[i] + (1 - k) * now[i];
         const g = Math.hypot(r[0], r[1], r[2]);
         if (g > 6 && g < 13) up = (x * r[0] + y * r[1] + z * r[2]) / g;
@@ -119,8 +125,11 @@ export class StrokeDetector {
     const sp = Math.hypot(v[0], v[1], v[2]);
     if (sp > 4) { v[0] *= 4 / sp; v[1] *= 4 / sp; v[2] *= 4 / sp; }
 
-    if (mag < this.threshold * 0.5) { this.armed = true; return null; }
-    if (!this.armed) { this.peak = Math.max(this.peak, mag); this.ref = Math.max(this.ref, mag); return null; } // sigue el mismo golpe
+    if (mag < this.threshold * 0.5) { this.armed = true; this.deaf = false; return null; }
+    if (!this.armed) { // sigue el mismo golpe
+      if (!this.deaf) { this.peak = Math.max(this.peak, mag); this.ref = Math.max(this.ref, mag); }
+      return null;
+    }
     const age = t - this.lastFire, dir = [x / mag, y / mag, z / mag], d = this.lastDir;
     let opposite = !!d && age < this.sideMs && dir[0] * d[0] + dir[1] * d[1] + dir[2] * d[2] < 0;
     let need = this.threshold;

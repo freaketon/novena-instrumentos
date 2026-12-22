@@ -254,6 +254,9 @@ describe('golpe de tambor al aire', () => {
       return at;
     };
     expect(run(false).length).toBe(1); // sin olvidarlo, el sacudón deja el golpe mudo
+    const d = new StrokeDetector();
+    for (let i = 0; i < 30; i++) { const t = i / 60 * 1000; if (d.feed({ x: -half(t - 100, 50, 12) + half(t - 150, 34, 28), y: 0, z: 0 }, t)) d.forget(); }
+    expect(d.ref).toBe(0); // ni la fuerza del sacudón queda como referencia
     const at = run(true);
     expect(at.length).toBe(2);
     expect(at[1]).toBeGreaterThanOrEqual(810);
