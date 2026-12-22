@@ -20,8 +20,9 @@ Qué cambió:
   se golpea hacia un solo lado, y la frenada de la mano que regresa o se levanta para el
   golpe siguiente no debe sonar. Golpeando hacia abajo, que es lo que pide la indicación en
   pantalla, la gravedad las distingue: frenar una bajada es el golpe y frenar una subida es
-  el levantón, que nunca suena. Se lee del tamaño de la lectura del sensor, no de sus
-  signos, porque iPhone y Android entregan los ejes al revés. Golpeando de lado o hacia el
+  el levantón, que nunca suena. La gravedad sale de la diferencia entre las dos lecturas
+  del sensor, con y sin gravedad; da lo mismo en iPhone y en Android, que entregan los
+  ejes al revés. Golpeando de lado o hacia el
   frente no hay cómo distinguirlas: el lado lo fija el primer golpe y la frenada contraria
   solo suena si es bastante más fuerte que los golpes que se vienen dando. En las congas
   suenan los dos lados: la ida suena la conga y la vuelta la tumba. El
@@ -90,17 +91,19 @@ nota sostenida de trompeta, -26 dB; con las tres campanas repicando seguido, -21
 los tambores, el cencerro y las claves, unos -14 dB, que es el efecto buscado. Las
 campanas se bajaron un poco por eso. Es un cálculo, no una escucha.
 
-Validación, toda sobre la versión final: 40 pruebas automáticas, con trazas de golpes al
+Validación, toda sobre la versión final: 41 pruebas automáticas, con trazas de golpes al
 aire físicamente coherentes (suave, fuerte, cuatro seguidos con y sin regreso de la mano,
 levantar la mano con brío antes de cada golpe, un golpe suave justo después de uno fuerte,
 sensores a 30, 60 y 120 muestras por segundo, ida y vuelta en las congas, pausa del
 sensor, la mano que tiembla al frenar, el celular quieto, girar la muñeca y un paso al
 caminar). Los golpes hacia abajo se prueban en las tres formas en que un celular entrega
-la gravedad: como Android, como iPhone y solo con la lectura que la incluye. Un barrido
+la gravedad: como Android, como iPhone y solo con la lectura que la incluye, y con una de
+las dos lecturas llegando un cuadro tarde. Un barrido
 aparte (`scripts/barrido-golpe.mjs`, 210 casos por forma: golpes de suaves a fuertes,
 levantones de 0 a 20 m/s², tres ritmos, con y sin pausa de 3 s) da: hacia abajo, los 210
-exactos como Android y como iPhone, y 204 solo con la lectura con gravedad (los 6 que
-faltan son el golpe más suave, que ahí no alcanza el umbral); de lado, 90 exactos, 72 con
+exactos como Android y como iPhone, también con una lectura un cuadro tarde, y 204 solo
+con la lectura con gravedad (los 6 que faltan son el golpe más suave, que ahí no alcanza
+el umbral); de lado, 90 exactos, 72 con
 algún sonido de más y 48 en los que el tambor se queda sonando en el levantón. En el
 navegador, con movimiento simulado: cada tambor y el
 cencerro dan un sonido por golpe, las congas alternan, el toque y su sacudón suenan una
@@ -129,11 +132,16 @@ Límites conocidos del golpe al aire:
   que la vuelta, o golpeando hacia abajo. Por eso la indicación en pantalla pide golpear
   hacia abajo. Lo mismo puede pasar a ratos con golpes muy inclinados, a unos 65 a 75
   grados de la vertical.
-- La regla de la gravedad supone que las dos lecturas del sensor (con y sin gravedad)
-  son del mismo instante. iPhone las saca de una sola muestra. Chrome en Android las lee
-  de dos sensores, y si llegan desfasadas un cuadro (17 ms) la simulación muestra golpes
-  suaves que se pierden y levantones que suenan. No se ha medido en un celular. Si en
-  Android el tambor suena al levantar y calla al golpear, la causa probable es esta.
+- Girar mucho la muñeca durante el golpe confunde la regla de la gravedad: en la
+  simulación del revisor, con un giro de 30 grados falla 4 de 256 casos, con 60 grados 28
+  y con 90 grados 90.
+- Chrome en Android puede leer las dos lecturas de sensores distintos y entregarlas
+  desfasadas. Con un cuadro (17 ms) de desfase, la simulación da de 0 a 8 fallos en 256
+  casos; con desfase y giro de 60 grados a la vez, de 73 a 81. No se ha medido en un
+  celular. Si en Android el tambor suena al levantar y calla al golpear, la causa
+  probable es esta.
+- Si un celular entregara una sola de las dos lecturas con los ejes al revés, la regla
+  quedaría invertida. No se conoce un navegador que lo haga.
 - Un golpe muy suave (frenada cerca de 12 m/s²) tocado muy rápido, cada 250 a 300 ms, se
   pierde a veces.
 - Cuando el sacudón de un toque suena antes que el dedo y el dedo cae en la misma parte,
@@ -190,9 +198,16 @@ pruebas nuevas fallan cuando se daña lo que dicen probar. Encontró esto:
   movimiento después de cambiar de instrumento o de una pausa.
 - Corregido: una prueba prometía en su nombre más de lo que comprobaba, y el tope de la
   velocidad estimada no tenía prueba.
+- Corregido en dos intentos, medidos por el mismo revisor: la primera forma de leer la
+  gravedad usaba el tamaño de las dos lecturas en el mismo instante, y con una lectura
+  un cuadro tarde fallaba de 66 a 78 casos de 256 (golpes suaves mudos, levantones que
+  sonaban). Promediar la gravedad 300 ms lo llevó a 0, pero con un giro de muñeca de 60
+  grados los fallos subieron de 28 a 81. La versión final le cree a la gravedad al
+  instante cuando las dos lecturas cuadran y la promedia cuando no: giro de 60 grados 28,
+  desfase de 0 a 8, ángulos de 0 a 60 grados sin fallos.
 - Sin corregir, anotados arriba como límites: el enganche al levantón golpeando de lado,
-  el desfase posible entre las dos lecturas en Android, los golpes muy suaves y rápidos, y
-  el sonido más suave cuando el sacudón se adelanta al dedo.
+  el giro fuerte de muñeca, los golpes muy suaves y rápidos, y el sonido más suave cuando
+  el sacudón se adelanta al dedo.
 
 Publicación: publicada en https://freaketon.github.io/novena-instrumentos/ el 2026-12-21,
 con el visto bueno del dueño («SUBE CUANDO TERMINE»).
