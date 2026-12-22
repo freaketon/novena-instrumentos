@@ -17,12 +17,18 @@ Qué cambió:
   aire del celular. Tienen su propio detector (`StrokeDetector` en `src/gestures.js`), que
   lleva la cuenta de la velocidad de la mano: un golpe es un arranque y una frenada seca, y
   el instrumento suena solo en la frenada, que es donde la mano siente el golpe. Un tambor
-  se golpea hacia un solo lado: la frenada de la mano que regresa o se levanta para el
-  golpe siguiente no suena, salvo que sea bastante más fuerte que los golpes que se vienen
-  dando. En las congas suenan los dos lados: la ida suena la conga y la vuelta la tumba. El
+  se golpea hacia un solo lado, y la frenada de la mano que regresa o se levanta para el
+  golpe siguiente no debe sonar. Golpeando hacia abajo, que es lo que pide la indicación en
+  pantalla, la gravedad las distingue: frenar una bajada es el golpe y frenar una subida es
+  el levantón, que nunca suena. Se lee del tamaño de la lectura del sensor, no de sus
+  signos, porque iPhone y Android entregan los ejes al revés. Golpeando de lado o hacia el
+  frente no hay cómo distinguirlas: el lado lo fija el primer golpe y la frenada contraria
+  solo suena si es bastante más fuerte que los golpes que se vienen dando. En las congas
+  suenan los dos lados: la ida suena la conga y la vuelta la tumba. El
   sacudón de un toque en la pantalla no cuenta como otro golpe, llegue antes o después del
   toque; si llegó antes y el dedo cayó en otra parte del instrumento, se apaga lo que sonó
-  y suena lo que tocó el dedo. Si el celular negó el permiso de movimiento, el botón
+  y suena lo que tocó el dedo, y si el toque fue en un botón, se apaga y nada más. Si el
+  celular negó el permiso de movimiento, el botón
   «Activar sacudida» aparece también en estos instrumentos.
 - **Campanas.** Tres campanas doradas en una vara, afinadas en mi, sol y do. Se tocan una
   por una o sacudiendo el celular. Un dedo que cae al lado toca la campana más cercana.
@@ -73,7 +79,9 @@ denso de tambora, congas y pandereta incluido. El retardo de la cadena final baj
 a 2,7 ms. Una comparación con el oído automático (earshot) reconoce como el mismo sonido,
 más fuerte, las congas (antes y después), y las campanas repicando y una nota larga de
 trompeta (con y sin el recorte). En congas y campanas no prefiere ninguna de las dos; en
-la trompeta, la versión sin recorte queda un poco más cerca de una grabación limpia.
+la trompeta, la versión sin recorte queda un poco más cerca de una grabación limpia. La
+comparación de campanas y trompeta mezcla dos cosas, porque la versión sin recorte se
+grabó 15 dB más bajita: no aísla el efecto del recorte.
 
 El recorte ensucia el sonido cuando se le pide mucho. Estimado sobre la salida grabada de
 esta versión, como nivel de la suciedad respecto al sonido: en una nota sostenida de quena
@@ -82,13 +90,23 @@ nota sostenida de trompeta, -26 dB; con las tres campanas repicando seguido, -21
 los tambores, el cencerro y las claves, unos -14 dB, que es el efecto buscado. Las
 campanas se bajaron un poco por eso. Es un cálculo, no una escucha.
 
-Validación, toda sobre la versión final: 34 pruebas automáticas, con trazas de golpes al
+Validación, toda sobre la versión final: 38 pruebas automáticas, con trazas de golpes al
 aire físicamente coherentes (suave, fuerte, cuatro seguidos con y sin regreso de la mano,
 levantar la mano con brío antes de cada golpe, un golpe suave justo después de uno fuerte,
-sensores a 30, 60 y 120 muestras por segundo, con y sin gravedad, ida y vuelta en las
-congas, pausa del sensor). En el navegador, con movimiento simulado: cada tambor y el
+sensores a 30, 60 y 120 muestras por segundo, ida y vuelta en las congas, pausa del
+sensor, la mano que tiembla al frenar, el celular quieto, girar la muñeca y un paso al
+caminar). Los golpes hacia abajo se prueban en las tres formas en que un celular entrega
+la gravedad: como Android, como iPhone y solo con la lectura que la incluye. Un barrido
+aparte (`scripts/barrido-golpe.mjs`, 210 casos por forma: golpes de suaves a fuertes,
+levantones de 0 a 20 m/s², tres ritmos, con y sin pausa de 3 s) da: hacia abajo, los 210
+exactos como Android y como iPhone, y 204 solo con la lectura con gravedad (los 6 que
+faltan son el golpe más suave, que ahí no alcanza el umbral); de lado, 90 exactos, 72 con
+algún sonido de más y 48 en los que el tambor se queda sonando en el levantón. En el
+navegador, con movimiento simulado: cada tambor y el
 cencerro dan un sonido por golpe, las congas alternan, el toque y su sacudón suenan una
-vez en cualquier orden, el dedo manda si cayó en otra parte, las maracas siguen igual y los
+vez en cualquier orden, el dedo manda si cayó en otra parte, un toque en un botón retira
+el sonido de su sacudón, golpeando hacia abajo con levantones fuertes suenan solo los
+golpes, las maracas siguen igual y los
 tres vientos no responden al movimiento. En cinco tamaños de pantalla (390 × 844,
 375 × 812, 320 × 568, 812 × 375 y 667 × 375): cada hueco y cada tecla da su nota, el ligado
 y los dos dedos funcionan igual en los tres vientos, cambiar de instrumento apaga la nota
@@ -100,11 +118,22 @@ buena y con mala señal, y sigue abriendo sin conexión.
 Sin comprobar: nadie ha escuchado el resultado. Qué tan fuerte suena de verdad, si el
 recorte se nota como distorsión, si la flauta dulce pasa por quena y si el golpe al aire se
 siente natural solo se sabe en un celular real. Todos los valores del golpe se eligieron
-con movimientos simulados, sin datos de un sensor real, y pueden necesitar ajuste. Límites
-conocidos del golpe al aire: el primer levantón de la mano, antes del primer golpe, puede
-sonar; al cambiar de lado sin pausa se pierde un golpe; caminar con el celular en la mano
-puede sonar. Golpear al aire puede girar la pantalla si el celular no tiene bloqueado el
-giro.
+con movimientos simulados, sin datos de un sensor real, y pueden necesitar ajuste. Que
+iPhone y Android entreguen la gravedad como se supone tampoco se ha visto en un celular.
+
+Límites conocidos del golpe al aire:
+
+- De lado o hacia el frente, si la mano se devuelve con casi tanta fuerza como el golpe,
+  el tambor puede sonar en la vuelta y callar en el golpe, y quedarse así mientras se siga
+  tocando igual. Se sale golpeando más fuerte o hacia abajo. Por eso la indicación en
+  pantalla pide golpear hacia abajo.
+- De lado, el primer levantón antes del primer golpe puede sonar, y al cambiar de lado
+  sin pausa se pierde un golpe.
+- Bajar el celular y frenarlo en seco suena como un golpe.
+- En las congas suenan los dos extremos: tocando rápido hacia un solo lado, la vuelta
+  enérgica de la mano suena la otra conga.
+- Caminar con el celular en la mano puede sonar.
+- Golpear al aire puede girar la pantalla si el celular no tiene bloqueado el giro.
 
 Revisión independiente (otro modelo, solo lectura), dos pasadas.
 
