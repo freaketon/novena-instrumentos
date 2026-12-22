@@ -1,4 +1,4 @@
-// Descarga las grabaciones (VSCO-2 CE, CC0) y las prepara para la app.
+// Descarga las grabaciones (VSCO-2 CE y VCSL, las dos CC0) y las prepara para la app.
 // Uso: node scripts/sounds.mjs
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync, statSync } from 'node:fs';
@@ -9,10 +9,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = join(root, 'raw');
 const OUT = join(root, 'public', 'sounds');
 const BASE = 'https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/';
+// las rutas que empiezan por "vcsl:" salen de la otra biblioteca del mismo autor
+const VCSL = 'https://raw.githubusercontent.com/sgossner/VCSL/master/';
+const urlOf = (src) => (src.startsWith('vcsl:') ? VCSL + enc(src.slice(5)) : BASE + enc(src));
+const enc = (path) => path.split('/').map(encodeURIComponent).join('/');
 const P = 'Percussion/';
 const W = 'VSCO 1 Percussion/varWood/';
 const D = 'VSCO 1 Percussion/drums/';
 const F = 'Woodwinds/Flute/susNV/';
+const T = 'Brass/Trumpet/sus/Sum_SHTrumpet_sus_';
+const Q = 'vcsl:Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_';
 
 // nombre de salida -> [ruta de origen, duración máxima en segundos]
 const rr = (name, pattern, variants, max) =>
@@ -47,6 +53,21 @@ export const SOUNDS = {
   flauta_E5: [F + 'LDFlute_susNV_E4_v1_1.wav', 3.2],
   flauta_A5: [F + 'LDFlute_susNV_A4_v1_1.wav', 3.2],
   flauta_C6: [F + 'LDFlute_susNV_C5_v1_1.wav', 3.2],
+  ...rr('cencerro', P + 'Cowbell1_Hit_*_Sum.wav', ['v3_rr1', 'v3_rr2', 'v4_rr1', 'v4_rr2'], 1.0),
+  ...rr('cencerro_tapa', 'vcsl:Idiophones/Struck Idiophones/Cowbells/Cowbell1_Muted_*_rr1_Mid.wav', ['v2', 'v3'], 0.5),
+  ...rr('campana', 'Miscellania Raw/Misc 2/NepaleseBells/fx2_short_r0*_main.wav', ['1', '2', '3', '4', '5', '6'], 2.6),
+  // Las dos bibliotecas nombran las octavas una por debajo. No hay quena grabada con
+  // licencia libre: la voz es una flauta dulce tenor con vibrato, la más cercana que hay.
+  quena_A4: [Q + 'A3_rr1_Main.wav', 4.8],
+  quena_C5: [Q + 'C4_rr1_Main.wav', 4.8],
+  quena_D5: [Q + 'D4_rr1_Main.wav', 4.8],
+  quena_E5: [Q + 'E4_rr1_Main.wav', 4.8],
+  quena_G5: [Q + 'G4_rr1_Main.wav', 4.8],
+  quena_A5: [Q + 'A4_rr1_Main.wav', 4.8],
+  trompeta_C4: [T + 'C3_v3_rr1.wav', 4.6],
+  trompeta_Eb4: [T + 'D#3_v3_rr1.wav', 4.6],
+  trompeta_G4: [T + 'G3_v3_rr1.wav', 4.6],
+  trompeta_Bb4: [T + 'A#3_v3_rr1.wav', 4.6],
 };
 
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -58,8 +79,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const [name, [src, max]] of Object.entries(SOUNDS)) {
     const raw = join(RAW, name + '.wav');
     if (!existsSync(raw)) {
-      const url = BASE + src.split('/').map(encodeURIComponent).join('/');
-      run('curl', ['-sfL', '-o', raw, url]);
+      run('curl', ['-sfL', '-o', raw, urlOf(src)]);
     }
     // 1) mide el pico de la grabación original (vienen muy bajas) y sube a -1.5 dBFS
     const m = measure(raw).match(/max_volume: (-?[\d.]+) dB/);

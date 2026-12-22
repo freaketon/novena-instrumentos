@@ -11,8 +11,13 @@ export const GROUPS = {
   conga: 4, conga_tapa: 2, tumba: 4, tumba_tapa: 2,
   caja: 4, caja_tapa: 2, aro: 4,
   tambor: 4, tambora: 4, tambora_grave: 2, palo: 3,
+  cencerro: 4, cencerro_tapa: 2, campana: 6,
 };
-export const SINGLES = ['flauta_C5', 'flauta_E5', 'flauta_A5', 'flauta_C6'];
+export const SINGLES = [
+  'flauta_C5', 'flauta_E5', 'flauta_A5', 'flauta_C6',
+  'quena_A4', 'quena_C5', 'quena_D5', 'quena_E5', 'quena_G5', 'quena_A5',
+  'trompeta_C4', 'trompeta_Eb4', 'trompeta_G4', 'trompeta_Bb4',
+];
 
 export const filesOf = (group) =>
   group in GROUPS

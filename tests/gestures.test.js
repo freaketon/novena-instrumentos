@@ -244,7 +244,7 @@ describe('sonidos', () => {
 
   it('los grupos traen varias tomas para no sonar repetido', () => {
     for (const g of Object.keys(GROUPS)) expect(filesOf(g).length).toBeGreaterThanOrEqual(2);
-    expect(SINGLES).toHaveLength(4);
+    expect(SINGLES).toHaveLength(14);
   });
 });
 
