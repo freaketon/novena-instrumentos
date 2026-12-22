@@ -64,7 +64,8 @@ Estado de cada criterio: ver `CHANGELOG.md`.
 
 - `src/main.js`: arranque, carrusel, toques y sensor de movimiento.
 - `src/stage.js`: escena, luces, sombras, encuadre y miniaturas.
-- `src/audio.js`: carga y reproducción de grabaciones.
+- `src/audio.js`: carga y reproducción de grabaciones, niveles por grupo y salida con tope.
+- `src/socials.js`: redes del autor.
 - `src/gestures.js`: sacudida, raspado, dedos de la flauta y resortes (lógica pura, con pruebas).
 - `src/materials.js`, `src/parts.js`: maderas, cueros, metales y piezas comunes.
 - `src/instruments/`: los once instrumentos.

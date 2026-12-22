@@ -66,8 +66,10 @@ export function tamborcito({ audio, stage, M, buzz }) {
   const pulse = headPulse(skin), body = new Spring(320, 14);
 
   return {
-    id: 'tamborcito', name: 'Tamborcito', short: 'Tambor', hint: 'Toca el parche o el aro dorado',
+    id: 'tamborcito', name: 'Tamborcito', short: 'Tambor', hint: 'Golpea al aire con el celular o toca el parche',
+    hintTouch: 'Toca el parche o el aro dorado', shakeMode: 'golpe',
     group, sounds: ['tambor', 'aro'], defaultZone: 'parche', elevation: 14,
+    shake(ev) { this.hit('parche', { strength: ev.intensity }); },
     hit(zone, info) {
       if (zone === 'aro') {
         audio.play('aro', { gain: 0.85 });
@@ -115,8 +117,10 @@ export function caja({ audio, stage, M, buzz }) {
   const pulse = headPulse(skin), body = new Spring(320, 14);
 
   return {
-    id: 'caja', name: 'Caja vallenata', short: 'Caja', hint: 'Centro para el golpe abierto, borde para el repique',
+    id: 'caja', name: 'Caja vallenata', short: 'Caja', hint: 'Golpea al aire con el celular o toca el parche',
+    hintTouch: 'Centro para el golpe abierto, borde para el repique', shakeMode: 'golpe',
     group, sounds: ['caja', 'caja_tapa', 'aro'], defaultZone: 'parche', elevation: 14,
+    shake(ev) { this.hit('parche', { strength: ev.intensity }); },
     hit(zone, info) {
       const edge = info.point ? Math.min(1, skin.worldToLocal(info.point.clone()).length() / Rt) : 0.2;
       if (zone === 'casco') {
@@ -173,8 +177,11 @@ export function congas({ audio, stage, M, buzz }) {
   group.rotation.x = 0.3;
 
   return {
-    id: 'congas', name: 'Congas', hint: 'Centro para el tono abierto, borde para el toque seco',
+    id: 'congas', name: 'Congas', hint: 'Golpea al aire con el celular o toca los parches',
+    hintTouch: 'Centro para el tono abierto, borde para el toque seco', shakeMode: 'golpe',
     group, sounds: ['conga', 'conga_tapa', 'tumba', 'tumba_tapa'], defaultZone: 'conga:parche', elevation: 22,
+    // ida y vuelta alternan los dos tambores
+    shake(ev) { this.hit(ev.dir > 0 ? 'conga:parche' : 'tumba:parche', { strength: ev.intensity }); },
     hit(zone, info) {
       const [which, part] = zone.split(':');
       const d = drums[which] || drums.conga;
@@ -219,8 +226,10 @@ export function tambora({ audio, stage, M, buzz }) {
   const pulse = headPulse(skin), body = new Spring(260, 12);
 
   return {
-    id: 'tambora', name: 'Tambora', hint: 'Parche para el golpe grave, madera para el paloteo',
+    id: 'tambora', name: 'Tambora', hint: 'Golpea al aire con el celular o toca el parche',
+    hintTouch: 'Parche para el golpe grave, madera para el paloteo', shakeMode: 'golpe',
     group, sounds: ['tambora', 'tambora_grave', 'palo'], defaultZone: 'parche', elevation: 14,
+    shake(ev) { this.hit('parche', { strength: ev.intensity }); },
     hit(zone, info) {
       if (zone === 'parche') {
         const edge = info.point ? Math.min(1, skin.worldToLocal(info.point.clone()).length() / R) : 0.2;

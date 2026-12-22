@@ -1,5 +1,54 @@
 # Cambios
 
+## 2026-12-21: más volumen y tambores que suenan al mover el celular
+
+Pedido del dueño tras probar en el celular: los instrumentos suenan muy bajito, y que los
+tambores también suenen al mover el celular.
+
+Qué cambió:
+
+- **Volumen.** Una página no puede subir el volumen del celular, así que la app usa todo el
+  margen de su propia salida. La cadena final pasó de un compresor a un corte de graves en
+  70 Hz y un recorte suave con tope fijo. Los tambores entran más fuertes al tope
+  (`TRIM` en `src/audio.js`), porque su sonido es grave y el parlante de un celular casi no
+  lo reproduce; al apretarlos salen armónicos que sí se oyen.
+- **Tambores al aire.** Tamborcito, caja, congas y tambora suenan con un golpe al aire del
+  celular. Usan un ajuste propio del detector (`STROKE` en `src/gestures.js`): umbral más
+  alto y pausa más larga que las maracas, para que un golpe suene una vez. En las congas la
+  ida suena la conga y la vuelta la tumba. El sacudón de un toque en la pantalla no cuenta
+  como golpe. Si el celular negó el permiso de movimiento, el botón «Activar sacudida»
+  aparece también en los tambores.
+
+Medición, grabando la salida real de la app en Edge antes y después (sonoridad momentánea
+máxima, en LUFS; «celular» es la misma medida sin lo que hay bajo 350 Hz):
+
+| Instrumento | Antes | Ahora | Celular antes | Celular ahora |
+|---|---|---|---|---|
+| Congas | -13.3 | -6.2 | -30.2 | -20.2 |
+| Tambora | -10.4 | -4.3 | -23.6 | -16.0 |
+| Caja | -9.9 | -3.5 | -23.0 | -15.2 |
+| Tamborcito | -15.2 | -6.9 | -22.3 | -14.1 |
+| Pandereta | -10.7 | -5.2 | -10.7 | -5.2 |
+| Maracas | -19.0 | -13.3 | -19.0 | -13.3 |
+| Flautica | -15.1 | -8.5 | -15.6 | -9.0 |
+
+En todos sube entre 5 y 8 dB, y los tambores entre 8 y 10 dB en la banda del celular. El
+pico verdadero no pasa de 0 dBTP ni en un redoble denso de tambora, congas y pandereta. El
+retardo de la cadena final bajó de 6 ms a 2,7 ms. Una comparación con el oído automático
+(earshot) reconoce congas, tambora y flauta como el mismo sonido, más fuerte.
+
+Validación: 28 pruebas automáticas, con trazas de golpes al aire (suave, fuerte, cuatro
+seguidos, sacudón de un toque). En el navegador, con movimiento simulado: cada tambor da un
+sonido por golpe, las congas alternan, el toque seguido de su sacudón suena una vez, las
+maracas siguen igual y la flauta no responde al movimiento. Las demás pruebas dan lo mismo
+que antes.
+
+Sin comprobar: nadie ha escuchado el resultado. Qué tan fuerte suena de verdad, si el
+recorte se nota como distorsión y si el golpe al aire se siente natural solo se sabe en un
+celular real. El umbral del golpe se eligió sin sensor real y puede necesitar ajuste.
+
+Publicación: sin publicar. Está en la rama `volumen-y-golpe`.
+
 ## 2026-12-19: enlaces a las redes del autor
 
 Pedido del dueño: enlaces a sus redes para que la gente lo siga.

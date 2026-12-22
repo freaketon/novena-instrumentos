@@ -21,6 +21,45 @@ export const filesOf = (group) =>
 
 export const ALL_FILES = [...Object.keys(GROUPS).flatMap(filesOf), ...SINGLES];
 
+/**
+ * Salida. Un celular no deja que una página le suba el volumen, así que la app aprovecha
+ * todo el margen que tiene: sube la señal y la topa con un recorte suave. Por fuerte o
+ * seguido que se toque, la salida se queda en el tope en vez de romperse, y al apretar los
+ * golpes graves les saca armónicos que el parlante pequeño de un celular sí reproduce.
+ */
+export const DRIVE = 2.4;  // ganancia antes del tope
+const SPAN = 6;            // el recorte sigue siendo suave hasta SPAN veces el tope
+// el tope queda bajo 1 porque el filtro del sobremuestreo rebota un poco por encima
+export function softClipCurve(n = 4097, knee = 0.42, ceiling = 0.82) {
+  const c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const s = ((i / (n - 1)) * 2 - 1) * SPAN, a = Math.abs(s);
+    c[i] = Math.sign(s) * (a <= knee ? a : knee + (ceiling - knee) * Math.tanh((a - knee) / (ceiling - knee)));
+  }
+  return c;
+}
+export function outputChain(c, { drive = DRIVE, lowCut = 70 } = {}) {
+  const input = c.createGain();
+  input.gain.value = drive / SPAN;
+  // lo que hay por debajo no suena en un celular y solo le quita margen al tope
+  const hp = c.createBiquadFilter();
+  hp.type = 'highpass'; hp.frequency.value = lowCut; hp.Q.value = 0.7;
+  const shaper = c.createWaveShaper();
+  shaper.curve = softClipCurve();
+  shaper.oversample = '2x';
+  if (lowCut > 0) input.connect(hp).connect(shaper); else input.connect(shaper);
+  return { input, output: shaper };
+}
+
+/**
+ * Nivel por grupo de tomas. Los tambores van más fuertes: su sonido es grave, y en un
+ * celular se pierde si no entra con fuerza al tope.
+ */
+export const TRIM = {
+  conga: 1.6, tumba: 1.6, conga_tapa: 1.3, tumba_tapa: 1.3,
+  caja: 1.4, caja_tapa: 1.4, tambor: 1.6, tambora: 1.5, tambora_grave: 1.5,
+};
+
 export class AudioEngine {
   constructor(base = './sounds/') {
     this.base = base;
@@ -29,6 +68,7 @@ export class AudioEngine {
     this.pending = new Map();
     this.last = new Map();
     this.log = []; // últimos golpes, para pruebas
+    this.trim = { ...TRIM };
   }
 
   /** Debe llamarse dentro de un toque del usuario (exigencia de iPhone). */
@@ -37,15 +77,10 @@ export class AudioEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC({ latencyHint: 'interactive' });
       const c = this.ctx;
-      this.master = c.createGain();
-      this.master.gain.value = 0.9;
-      this.limiter = c.createDynamicsCompressor();
-      this.limiter.threshold.value = -8;
-      this.limiter.knee.value = 6;
-      this.limiter.ratio.value = 8;
-      this.limiter.attack.value = 0.002;
-      this.limiter.release.value = 0.12;
-      this.master.connect(this.limiter).connect(c.destination);
+      const chain = outputChain(c);
+      this.master = chain.input;
+      this.out = chain.output;
+      this.out.connect(c.destination);
       // un poco de sala para que no suene seco de parlante de celular
       this.reverb = c.createConvolver();
       this.reverb.buffer = this.#room(1.1);
@@ -134,7 +169,7 @@ export class AudioEngine {
     const h = o.humanize ?? 0.012;
     src.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() * 2 - 1) * h);
     const g = c.createGain();
-    g.gain.value = (o.gain ?? 1) * (1 - Math.random() * 0.08);
+    g.gain.value = (o.gain ?? 1) * (this.trim[group] ?? 1) * (1 - Math.random() * 0.08);
     let node = src.connect(g);
     if (o.pan && c.createStereoPanner) {
       const p = c.createStereoPanner();

@@ -1,7 +1,7 @@
 import './style.css';
 import { Stage } from './stage.js';
-import { AudioEngine, ALL_FILES } from './audio.js';
-import { ShakeDetector } from './gestures.js';
+import { AudioEngine, ALL_FILES, outputChain } from './audio.js';
+import { ShakeDetector, STROKE } from './gestures.js';
 import { fillSocials } from './socials.js';
 import { materials } from './materials.js';
 import { FACTORIES } from './instruments/index.js';
@@ -55,7 +55,7 @@ const ctx = { audio, stage, M: materials(), buzz, ui };
 
 // acceso para pruebas
 let current = null;
-const app = window.novena = { stage, audio, select, onMotion, get current() { return current; }, motion: null, ready: null, failed: 0 };
+const app = window.novena = { stage, audio, select, onMotion, outputChain, get current() { return current; }, motion: null, ready: null, failed: 0 };
 
 // ---------- instrumentos y carrusel ----------
 const instruments = FACTORIES.map((f) => f(ctx));
@@ -173,6 +173,7 @@ const touches = new Set(); // dedos sobre un instrumento que sigue cada dedo (la
 canvas.addEventListener('pointerdown', (e) => {
   if (!current || !audio.ctx) return;
   e.preventDefault();
+  lastTouch = performance.now();
   document.body.classList.remove('menu');
   if (current.touchDown) {
     try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -240,14 +241,23 @@ window.addEventListener('keydown', (e) => {
 
 // ---------- sacudir ----------
 const shaker = new ShakeDetector();
+const striker = new ShakeDetector(STROKE); // tambores: un golpe al aire
 app.shaker = shaker;
+app.striker = striker;
+let lastTouch = -1e9;
 function onMotion(e) {
-  if (!current?.shake || !audio.ctx) return;
+  if (!audio.ctx) return;
   const pure = e.acceleration && e.acceleration.x !== null;
   const a = pure ? e.acceleration : e.accelerationIncludingGravity;
   if (!a) return;
-  const ev = shaker.feed(a, e.timeStamp || performance.now(), !pure);
-  if (ev) current.shake(ev);
+  // los dos detectores reciben todo, para que ninguno arranque con datos viejos al cambiar de instrumento
+  const t = e.timeStamp || performance.now();
+  const soft = shaker.feed(a, t, !pure), hard = striker.feed(a, t, !pure);
+  if (!current?.shake) return;
+  if (current.shakeMode === 'golpe') {
+    // un toque firme en la pantalla sacude el celular: ese sacudón no es otro golpe
+    if (hard && performance.now() - lastTouch > 160) current.shake(hard);
+  } else if (soft) current.shake(soft);
 }
 async function enableMotion() {
   try {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { ShakeDetector, ScrapeTracker, Spring, semis, pickHole, Fingering } from '../src/gestures.js';
-import { GROUPS, SINGLES, ALL_FILES, filesOf } from '../src/audio.js';
+import { ShakeDetector, STROKE, ScrapeTracker, Spring, semis, pickHole, Fingering } from '../src/gestures.js';
+import { GROUPS, SINGLES, ALL_FILES, filesOf, softClipCurve, TRIM } from '../src/audio.js';
 import { SOUNDS } from '../scripts/sounds.mjs';
 import { existsSync } from 'node:fs';
 
@@ -55,6 +55,75 @@ describe('ShakeDetector', () => {
     let n = 0;
     for (let t = 0; t < 400; t += 16) if (d.feed({ x: 25, y: 0, z: 0 }, t)) n++;
     expect(n).toBe(1);
+  });
+});
+
+/**
+ * Golpes al aire: cada uno es un arranque (aceleración hacia un lado) y una frenada seca
+ * (hacia el otro). `strokes` trae [inicio en ms, fuerza del arranque, fuerza de la frenada].
+ */
+function strokes(detector, list, { seconds = 2, startMs = 110, stopMs = 60, gravity = false } = {}) {
+  const events = [];
+  for (let i = 0; i < seconds * 60; i++) {
+    const t = (i / 60) * 1000;
+    let x = 0;
+    for (const [t0, start, stop] of list) {
+      const u = t - t0;
+      if (u >= 0 && u < startMs) x -= start * Math.sin(Math.PI * u / startMs);
+      else if (u >= startMs && u < startMs + stopMs) x += stop * Math.sin(Math.PI * (u - startMs) / stopMs);
+    }
+    const ev = detector.feed({ x, y: gravity ? 9.81 : 0, z: 0 }, t, gravity);
+    if (ev) events.push({ ...ev, t });
+  }
+  return events;
+}
+
+describe('golpe de tambor al aire', () => {
+  it('un golpe suave suena una vez, en la frenada', () => {
+    const ev = strokes(new ShakeDetector(STROKE), [[200, 7, 24]]);
+    expect(ev.length).toBe(1);
+    expect(ev[0].t).toBeGreaterThan(300); // después del arranque, que dura 110 ms
+  });
+
+  it('un golpe fuerte no suena doble', () => {
+    expect(strokes(new ShakeDetector(STROKE), [[200, 16, 32]]).length).toBe(1);
+    // el detector de las maracas sí daría dos: por eso los tambores usan otro ajuste
+    expect(strokes(new ShakeDetector(), [[200, 16, 32]], { startMs: 140 }).length).toBe(2);
+  });
+
+  it('cuatro golpes seguidos dan cuatro sonidos', () => {
+    const list = [0, 1, 2, 3].map((k) => [100 + k * 400, 8, 26]);
+    expect(strokes(new ShakeDetector(STROKE), list).length).toBe(4);
+    expect(strokes(new ShakeDetector(STROKE), list, { gravity: true }).length).toBe(4);
+  });
+
+  it('el sacudón de tocar la pantalla no cuenta', () => {
+    expect(strokes(new ShakeDetector(STROKE), [[200, 0, 9]], { stopMs: 34 }).length).toBe(0);
+  });
+
+  it('la fuerza queda entre el mínimo y el máximo', () => {
+    // suena apenas se cruza el umbral, sin esperar el pico: prioriza no retrasar el golpe
+    for (const stop of [16, 28, 60]) {
+      const ev = strokes(new ShakeDetector(STROKE), [[200, 6, stop]])[0];
+      expect(ev.intensity).toBeGreaterThanOrEqual(0.35);
+      expect(ev.intensity).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('salida', () => {
+  const c = softClipCurve();
+  const at = (s) => c[Math.round(((s / 6 + 1) / 2) * (c.length - 1))]; // 6 = SPAN
+  it('no cambia lo que va suave', () => {
+    for (const s of [0, 0.1, -0.25, 0.4]) expect(at(s)).toBeCloseTo(s, 2);
+  });
+  it('nunca pasa del tope y crece sin saltos', () => {
+    for (let i = 1; i < c.length; i++) expect(c[i]).toBeGreaterThanOrEqual(c[i - 1]);
+    expect(Math.max(...c)).toBeLessThanOrEqual(0.82);
+    expect(c[0]).toBeCloseTo(-c[c.length - 1], 6);
+  });
+  it('los niveles por grupo son de grupos que existen', () => {
+    for (const g of Object.keys(TRIM)) expect(GROUPS[g]).toBeGreaterThan(0);
   });
 });
 

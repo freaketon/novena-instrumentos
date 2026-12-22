@@ -5,6 +5,13 @@
  * Dispara un golpe por cada cambio de dirección, como una maraca real:
  * las semillas chocan una vez al ir y otra al volver.
  */
+/**
+ * Ajuste del detector para tambores: un golpe al aire con el celular. El umbral es más alto
+ * que el de una maraca, para que cuente la frenada seca del golpe y no el arranque del
+ * movimiento, y la pausa más larga, para que arranque y frenada no suenen como dos golpes.
+ */
+export const STROKE = { threshold: 12, refractoryMs: 170, maxAccel: 42 };
+
 export class ShakeDetector {
   constructor({ threshold = 7, refractoryMs = 55, maxAccel = 32 } = {}) {
     this.threshold = threshold;
