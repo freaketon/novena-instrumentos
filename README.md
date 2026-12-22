@@ -33,7 +33,7 @@ de cinco notas de la música andina. La trompeta tiene ocho teclas, una por nota
 pistones se mueven con la digitación real de cada nota.
 
 Las tres campanas están afinadas en mi, sol y do. El cencerro suena abierto cerca de la
-boca y seco arriba. En los tambores y el cencerro, un golpe al aire suena en la frenada.
+boca y seco junto al asa. En los tambores y el cencerro, un golpe al aire suena en la frenada.
 
 ## Desarrollo
 
@@ -64,6 +64,16 @@ Tecnología: Vite, Three.js y Web Audio. Sin servidor ni cuentas.
 9. Si el celular no dio el permiso de movimiento al entrar, las maracas, la pandereta y los
    cascabeles ofrecen un botón para volver a pedirlo.
 10. La portada muestra el sello de la versión publicada.
+11. En tamborcito, caja, congas, tambora y cencerro, un golpe al aire con el celular da un
+    solo sonido, en la frenada. No suenan el arranque, el regreso de la mano, el celular
+    quieto ni el sacudón de un toque en la pantalla. Si el celular negó el permiso de
+    movimiento, estos instrumentos ofrecen el mismo botón del criterio 9.
+12. La quena da sus seis notas y la trompeta sus ocho, cada una afinada, con al menos 70 px
+    entre notas en 375 × 812 y en 812 × 375. Se comportan como la flautica (criterio 8) y
+    ni el instrumento ni sus notas quedan debajo del botón de volver.
+13. Cada una de las tres campanas se alcanza con el dedo y las tres suenan al sacudir. El
+    cencerro da su sonido abierto y su sonido seco.
+14. La salida no pasa de 0 dBTP, ni con varios instrumentos sonando a la vez.
 
 Estado de cada criterio: ver `CHANGELOG.md`.
 

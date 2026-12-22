@@ -12,7 +12,8 @@ import { lathe, smooth, mesh, ring, cylinderBetween } from '../parts.js';
  * @param cfg.at       (i) => punto local de la nota i; cfg.markAt, dónde va su nombre
  * @param cfg.level    volumen de cada grabación, para que todas las notas suenen parejas
  * @param cfg.voice    cómo se sostiene la nota: la grabación se acaba y entra otra toma cruzada
- * @param cfg.view     franja que debe llenar la pantalla: { x0, x1, lo, hi, z }
+ * @param cfg.view     franja que debe llenar la pantalla: { x0, x1, lo, hi, z }, o una función
+ *                     que la da según el celular esté acostado o parado
  */
 export function wind({ audio, stage, buzz, ui }, cfg) {
   const { group, tilt, notes, at, markAt = at, level, view, poses } = cfg;
@@ -20,9 +21,10 @@ export function wind({ audio, stage, buzz, ui }, cfg) {
   const N = notes.length;
 
   // Tres posturas: de vitrina para la miniatura, parada o acostada para tocar.
-  let playing = false, geom = null;
+  let playing = false, wide = false, geom = null;
   const layout = (aspect) => {
     playing = aspect != null;
+    wide = playing && aspect > 1;
     tilt.rotation.set(...(!playing ? poses.show : aspect > 1 ? poses.wide : poses.tall));
     tilt.position.copy(new THREE.Vector3(...cfg.center).applyEuler(tilt.rotation)).negate();
     geom = null;
@@ -83,7 +85,7 @@ export function wind({ audio, stage, buzz, ui }, cfg) {
     view() {
       if (!playing) return null;
       tilt.updateWorldMatrix(true, false);
-      const { x0, x1, lo, hi, z = 0.2 } = view;
+      const { x0, x1, lo, hi, z = 0.2 } = typeof view === 'function' ? view(wide) : view;
       return new THREE.Box3().setFromPoints([world(x0, lo, -z), world(x1, lo, z), world(x0, hi, -z), world(x1, hi, z)]);
     },
     marks() {
@@ -344,7 +346,9 @@ export function trompeta(ctx) {
     level: { trompeta_C4: 0.4, trompeta_Eb4: 0.39, trompeta_G4: 0.3, trompeta_Bb4: 0.31 },
     voice: { wet: 1.1, attackAt: 0, loopAt: 0.8, first: 3500, next: 2800 },
     at: (i) => new THREE.Vector3(PX, ys[i], 0.05),
-    view: { x0: -0.82, x1: 1.2, lo: 0.0, hi: LEN, z: 0.3 },
+    // el botón de volver queda en la esquina: parado, la boquilla baja para no meterse debajo;
+    // acostado, la campana se corre para no tocarlo
+    view: (wide) => (wide ? { x0: -0.82, x1: 1.2, lo: -0.3, hi: LEN, z: 0.3 } : { x0: -0.82, x1: 1.2, lo: 0.0, hi: LEN + 0.3, z: 0.3 }),
     light: (hole) => {
       fills.forEach((f, i) => { f.visible = i === hole; });
       down = hole < 0 ? [] : FINGERS[hole];
