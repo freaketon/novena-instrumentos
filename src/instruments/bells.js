@@ -110,7 +110,9 @@ export function campanas({ audio, stage, M, buzz }) {
   // de la boca a la corona: el torno saca las caras hacia afuera si el perfil sube
   const profile = smooth([[0.6, -0.9], [0.57, -0.87], [0.47, -0.79], [0.385, -0.66], [0.33, -0.5], [0.3, -0.32], [0.265, -0.16], [0.2, -0.06], [0.1, -0.012], [0.0, 0.0]], 44);
   // de la grande a la pequeña: mi, sol y do. Es una sola campana grabada, afinada a cada tamaño
-  const set = [[-1.02, 1.0, 0.605, 1.0], [0.06, 0.84, 0.72, 0.92], [0.98, 0.69, 0.96, 0.8]];
+  // el volumen de cada una sale de medir la salida: parejas entre sí y sin apretar el tope,
+  // que en una campana se oye como suciedad
+  const set = [[-1.02, 1.0, 0.605, 0.54], [0.06, 0.84, 0.72, 0.63], [0.98, 0.69, 0.96, 0.65]];
   const bells = set.map(([x, k, rate, level], i) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, Y - 0.1, 0);
@@ -155,7 +157,12 @@ export function campanas({ audio, stage, M, buzz }) {
     group, sounds: ['campana'], defaultZone: 'c1', elevation: 6,
     hit(zone, info) {
       flip = -flip;
-      const i = zone?.[0] === 'c' ? +zone[1] : order[turn++ % order.length];
+      // un dedo que cae al lado, o en la vara, toca la campana que tiene más cerca
+      let i = zone?.[0] === 'c' ? +zone[1] : 1;
+      if ((info.missed || zone?.[0] !== 'c') && info.x != null) {
+        const far = bells.map((b) => Math.abs(stage.project(b.pivot.getWorldPosition(new THREE.Vector3())).x - info.x));
+        i = far.indexOf(Math.min(...far));
+      }
       ringBell(i, info.strength, flip, info.missed ? null : info.point);
     },
     shake(ev) { ringBell(order[turn++ % order.length], ev.intensity, ev.dir, null); },

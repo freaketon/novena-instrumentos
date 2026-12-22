@@ -171,7 +171,7 @@ describe('salida', () => {
   });
   it('nunca pasa del tope y crece sin saltos', () => {
     for (let i = 1; i < c.length; i++) expect(c[i]).toBeGreaterThanOrEqual(c[i - 1]);
-    expect(Math.max(...c)).toBeLessThanOrEqual(0.82);
+    expect(Math.max(...c)).toBeLessThanOrEqual(0.78);
     expect(c[0]).toBeCloseTo(-c[c.length - 1], 6);
   });
   it('los niveles por grupo son de grupos que existen', () => {

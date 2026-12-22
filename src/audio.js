@@ -11,7 +11,7 @@ export const GROUPS = {
   conga: 4, conga_tapa: 2, tumba: 4, tumba_tapa: 2,
   caja: 4, caja_tapa: 2, aro: 4,
   tambor: 4, tambora: 4, tambora_grave: 2, palo: 3,
-  cencerro: 4, cencerro_tapa: 2, campana: 6,
+  cencerro: 4, cencerro_tapa: 2, campana: 3,
 };
 export const SINGLES = [
   'flauta_C5', 'flauta_E5', 'flauta_A5', 'flauta_C6',
@@ -35,7 +35,7 @@ export const ALL_FILES = [...Object.keys(GROUPS).flatMap(filesOf), ...SINGLES];
 export const DRIVE = 2.4;  // ganancia antes del tope
 const SPAN = 6;            // el recorte sigue siendo suave hasta SPAN veces el tope
 // el tope queda bajo 1 porque el filtro del sobremuestreo rebota un poco por encima
-export function softClipCurve(n = 4097, knee = 0.42, ceiling = 0.82) {
+export function softClipCurve(n = 4097, knee = 0.42, ceiling = 0.78) {
   const c = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const s = ((i / (n - 1)) * 2 - 1) * SPAN, a = Math.abs(s);

@@ -55,7 +55,9 @@ export const SOUNDS = {
   flauta_C6: [F + 'LDFlute_susNV_C5_v1_1.wav', 3.2],
   ...rr('cencerro', P + 'Cowbell1_Hit_*_Sum.wav', ['v3_rr1', 'v3_rr2', 'v4_rr1', 'v4_rr2'], 1.0),
   ...rr('cencerro_tapa', 'vcsl:Idiophones/Struck Idiophones/Cowbells/Cowbell1_Muted_*_rr1_Mid.wav', ['v2', 'v3'], 0.5),
-  ...rr('campana', 'Miscellania Raw/Misc 2/NepaleseBells/fx2_short_r0*_main.wav', ['1', '2', '3', '4', '5', '6'], 2.6),
+  // de las siete tomas, las tres que suenan igual de fuerte: con las otras una campana salía
+  // a veces a la mitad de volumen
+  ...rr('campana', 'Miscellania Raw/Misc 2/NepaleseBells/fx2_short_r0*_main.wav', ['2', '4', '5'], 2.6),
   // Las dos bibliotecas nombran las octavas una por debajo. No hay quena grabada con
   // licencia libre: la voz es una flauta dulce tenor con vibrato, la más cercana que hay.
   quena_A4: [Q + 'A3_rr1_Main.wav', 4.8],

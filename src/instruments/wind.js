@@ -216,10 +216,11 @@ export function quena(ctx) {
     d.position.y = y; d.castShadow = false;
     tilt.add(d);
   }
-  // escotadura: el corte en U del borde, al frente
-  const notch = mesh(new THREE.SphereGeometry(0.075, 20, 14), bore);
-  notch.scale.set(1, 1.15, 0.5);
-  notch.position.set(0, LEN + 0.012, R - 0.02); notch.castShadow = false;
+  // escotadura: el corte en U del borde, al frente, por donde se sopla
+  const cut = new THREE.CircleGeometry(0.085, 28, Math.PI, Math.PI);
+  for (let k = 0, pos = cut.attributes.position; k < pos.count; k++) pos.setZ(k, Math.sqrt(R * R - pos.getX(k) ** 2) - R);
+  const notch = mesh(cut, bore);
+  notch.position.set(0, LEN + 0.002, R + 0.004); notch.castShadow = false;
   tilt.add(notch);
   // nudos de la caña y amarres de hilo, como las quenas de feria
   for (const y of [0.34, 2.02]) tilt.add(ring(R + 0.004, 0.013, M.woodDark, 'quena', y));
@@ -237,11 +238,11 @@ export function quena(ctx) {
       ['Mi', 'quena_E5', 0], ['Sol', 'quena_G5', 0], ['La', 'quena_A5', 0, 'agudo'],
     ],
     // emparejadas por sonoridad medida (LUFS) con las notas de la flautica
-    level: { quena_A4: 0.21, quena_C5: 0.27, quena_D5: 0.22, quena_E5: 0.29, quena_G5: 0.22, quena_A5: 0.17 },
+    level: { quena_A4: 0.25, quena_C5: 0.32, quena_D5: 0.26, quena_E5: 0.35, quena_G5: 0.26, quena_A5: 0.2 },
     voice: { wet: 1.5, attackAt: 0.02, loopAt: 0.9, first: 3700, next: 2900 },
     at: (i) => new THREE.Vector3(0, ys[i], R),
     markAt: (i) => new THREE.Vector3(0.5, ys[i], R),
-    view: { x0: -0.55, x1: 0.55, lo: ys[0] - PITCH * 0.62, hi: LEN + 0.16 }, // del último hueco a la escotadura
+    view: { x0: -0.55, x1: 0.55, lo: ys[0] - PITCH * 0.62, hi: LEN + 0.04 }, // del último hueco a la escotadura
     light: (hole) => fills.forEach((f, i) => { f.visible = i === hole; }),
   });
 }
