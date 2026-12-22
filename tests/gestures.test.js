@@ -168,7 +168,7 @@ describe('golpe de tambor al aire', () => {
     }
   });
 
-  it('de lado, levantar la mano con brío no suena una vez se sabe hacia dónde se golpea', () => {
+  it('de lado, un levantón más suave que el golpe no suena una vez se sabe hacia dónde se golpea', () => {
     // subir unos 14 cm en 240 ms y frenar arriba pide unos 12 m/s²
     for (const windup of [6, 15]) for (const gap of [600, 800, 1000]) {
       const list = every(5, gap, windup, 400);
@@ -219,6 +219,30 @@ describe('golpe de tambor al aire', () => {
       }
       expect(at.length).toBe(4);
     }
+  });
+
+  it('el sacudón de un toque se puede olvidar: no fija el lado ni la fuerza', () => {
+    const half = (u, ms, amp) => (u >= 0 && u < ms ? amp * Math.sin(Math.PI * u / ms) : 0);
+    const run = (forget) => {
+      const d = new StrokeDetector(), at = [];
+      for (let i = 0; i < 72; i++) {
+        const t = i / 60 * 1000;
+        // sacudón fuerte hacia un lado y, medio segundo después, un golpe hacia el otro
+        const x = -half(t - 100, 50, 12) + half(t - 150, 34, 28) + half(t - 700, 110, 8) - half(t - 810, 45, 8 * 110 / 45);
+        if (d.feed({ x, y: 0, z: 0 }, t)) { at.push(t); if (forget && at.length === 1) d.forget(); }
+      }
+      return at;
+    };
+    expect(run(false).length).toBe(1); // sin olvidarlo, el sacudón deja el golpe mudo
+    const at = run(true);
+    expect(at.length).toBe(2);
+    expect(at[1]).toBeGreaterThanOrEqual(810);
+  });
+
+  it('la velocidad estimada no crece sin tope con un sensor desviado', () => {
+    const d = new StrokeDetector();
+    for (let i = 0; i < 300; i++) d.feed({ x: 6, y: 0, z: 0 }, i * 16.7);
+    expect(Math.hypot(...d.v)).toBeLessThanOrEqual(4.001);
   });
 
   it('la velocidad que traía antes de una pausa del sensor no cuenta', () => {

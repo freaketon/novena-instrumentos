@@ -198,6 +198,8 @@ canvas.addEventListener('pointerdown', (e) => {
     if (jolted) audio.cancelSince(strokeMark);
     current.hit(info.zone, info);
   }
+  // ese sacudón ya quedó emparejado con este dedo: otro dedo enseguida es otro golpe
+  if (jolted) { lastStroke = -1e9; striker.forget(); }
   held.set(e.pointerId, info.zone);
   if (current.dragMove) drags.set(e.pointerId, true);
 }, { passive: false });
@@ -234,7 +236,7 @@ for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) {
 document.addEventListener('pointerdown', (e) => {
   lastTouch = performance.now();
   // el sacudón de un toque en un botón alcanzó a sonar como golpe: se retira
-  if (e.target !== canvas && lastTouch - lastStroke < 90) audio.cancelSince(strokeMark);
+  if (e.target !== canvas && lastTouch - lastStroke < 90) { audio.cancelSince(strokeMark); lastStroke = -1e9; striker.forget(); }
 }, { capture: true, passive: true });
 
 // no hacer zoom ni menús mientras se toca
@@ -277,7 +279,7 @@ function onMotion(e) {
       lastStroke = performance.now();
       strokeMark = audio.mark();
       strokeZone = current.shake(hard) ?? null; // qué parte sonó, por si llega el dedo enseguida
-    }
+    } else if (hard) striker.forget(); // el sacudón de un toque no fija el lado ni la fuerza
   } else if (soft) current.shake(soft);
 }
 async function enableMotion() {

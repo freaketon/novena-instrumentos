@@ -90,7 +90,7 @@ nota sostenida de trompeta, -26 dB; con las tres campanas repicando seguido, -21
 los tambores, el cencerro y las claves, unos -14 dB, que es el efecto buscado. Las
 campanas se bajaron un poco por eso. Es un cálculo, no una escucha.
 
-Validación, toda sobre la versión final: 38 pruebas automáticas, con trazas de golpes al
+Validación, toda sobre la versión final: 40 pruebas automáticas, con trazas de golpes al
 aire físicamente coherentes (suave, fuerte, cuatro seguidos con y sin regreso de la mano,
 levantar la mano con brío antes de cada golpe, un golpe suave justo después de uno fuerte,
 sensores a 30, 60 y 120 muestras por segundo, ida y vuelta en las congas, pausa del
@@ -105,7 +105,7 @@ algún sonido de más y 48 en los que el tambor se queda sonando en el levantón
 navegador, con movimiento simulado: cada tambor y el
 cencerro dan un sonido por golpe, las congas alternan, el toque y su sacudón suenan una
 vez en cualquier orden, el dedo manda si cayó en otra parte, un toque en un botón retira
-el sonido de su sacudón, golpeando hacia abajo con levantones fuertes suenan solo los
+el sonido de su sacudón, un segundo dedo enseguida suena aparte sin apagar el primero, golpeando hacia abajo con levantones fuertes suenan solo los
 golpes, las maracas siguen igual y los
 tres vientos no responden al movimiento. En cinco tamaños de pantalla (390 × 844,
 375 × 812, 320 × 568, 812 × 375 y 667 × 375): cada hueco y cada tecla da su nota, el ligado
@@ -124,9 +124,20 @@ iPhone y Android entreguen la gravedad como se supone tampoco se ha visto en un 
 Límites conocidos del golpe al aire:
 
 - De lado o hacia el frente, si la mano se devuelve con casi tanta fuerza como el golpe,
-  el tambor puede sonar en la vuelta y callar en el golpe, y quedarse así mientras se siga
-  tocando igual. Se sale golpeando más fuerte o hacia abajo. Por eso la indicación en
-  pantalla pide golpear hacia abajo.
+  el tambor puede sonar en la vuelta y callar en el golpe, y quedarse así a cualquier
+  ritmo y también después de una pausa. Se sale con un golpe al menos un 16 % más fuerte
+  que la vuelta, o golpeando hacia abajo. Por eso la indicación en pantalla pide golpear
+  hacia abajo. Lo mismo puede pasar a ratos con golpes muy inclinados, a unos 65 a 75
+  grados de la vertical.
+- La regla de la gravedad supone que las dos lecturas del sensor (con y sin gravedad)
+  son del mismo instante. iPhone las saca de una sola muestra. Chrome en Android las lee
+  de dos sensores, y si llegan desfasadas un cuadro (17 ms) la simulación muestra golpes
+  suaves que se pierden y levantones que suenan. No se ha medido en un celular. Si en
+  Android el tambor suena al levantar y calla al golpear, la causa probable es esta.
+- Un golpe muy suave (frenada cerca de 12 m/s²) tocado muy rápido, cada 250 a 300 ms, se
+  pierde a veces.
+- Cuando el sacudón de un toque suena antes que el dedo y el dedo cae en la misma parte,
+  queda el sonido del sacudón, que puede salir más suave que un toque firme.
 - De lado, el primer levantón antes del primer golpe puede sonar, y al cambiar de lado
   sin pausa se pierde un golpe.
 - Bajar el celular y frenarlo en seco suena como un golpe.
@@ -135,7 +146,8 @@ Límites conocidos del golpe al aire:
 - Caminar con el celular en la mano puede sonar.
 - Golpear al aire puede girar la pantalla si el celular no tiene bloqueado el giro.
 
-Revisión independiente (otro modelo, solo lectura), dos pasadas.
+Revisión independiente (otro modelo, solo lectura), tres pasadas. Las dos primeras vieron
+versiones anteriores del detector de golpes; la tercera vio el definitivo.
 
 Primera, sobre el volumen y el golpe: cuatro hallazgos, todos corregidos. Con un golpe
 fuerte el tambor sonaba en el arranque, unos 100 ms antes de la frenada; el detector se
@@ -160,7 +172,30 @@ corregido:
 - La prueba del sacudón de un toque no probaba lo que decía; se renombró y la protección
   se prueba en el navegador.
 
-Publicación: sin publicar. Está en la rama `volumen-y-golpe`.
+Después de la segunda pasada, un barrido propio mostró que el tambor de un solo lado podía
+engancharse al levantón: si la mano se levanta con más fuerza que el golpe, sonaba cada
+levantón y callaba cada golpe. De ahí salió la regla de la gravedad.
+
+Tercera, sobre el detector definitivo y lo que cambió con él. Simuló golpes en tres
+dimensiones, inclinados, con el celular girado, con ruido y con los ejes al revés. La
+regla de la gravedad dio 0 fallos de 128 casos por ángulo a 0, 30, 45 y 60 grados de la
+vertical, como Android, como iPhone y con una sola lectura invertida. Confirmó que las
+pruebas nuevas fallan cuando se daña lo que dicen probar. Encontró esto:
+
+- Corregido: tras el sacudón de un toque, un segundo dedo dentro de 90 ms apagaba el
+  sonido del primero o se quedaba mudo. Ahora el sacudón se empareja con un solo dedo.
+- Corregido: el sacudón de un toque, aunque no sonara, dejaba fijados el lado y la fuerza
+  en el detector, y podía dejar mudo el golpe siguiente hacia el otro lado.
+- Corregido: la gravedad promediada podía arrancar con una muestra tomada en pleno
+  movimiento después de cambiar de instrumento o de una pausa.
+- Corregido: una prueba prometía en su nombre más de lo que comprobaba, y el tope de la
+  velocidad estimada no tenía prueba.
+- Sin corregir, anotados arriba como límites: el enganche al levantón golpeando de lado,
+  el desfase posible entre las dos lecturas en Android, los golpes muy suaves y rápidos, y
+  el sonido más suave cuando el sacudón se adelanta al dedo.
+
+Publicación: publicada en https://freaketon.github.io/novena-instrumentos/ el 2026-12-21,
+con el visto bueno del dueño («SUBE CUANDO TERMINE»).
 
 ## 2026-12-19: enlaces a las redes del autor
 

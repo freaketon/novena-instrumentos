@@ -50,6 +50,17 @@ export class StrokeDetector {
     this.lastFire = -Infinity;
     this.lastDir = null;    // hacia dónde frenó el último golpe
     this.lastT = undefined;
+    this.before = null;     // cómo estaba antes del último golpe, por si hay que olvidarlo
+  }
+
+  /**
+   * Olvida el último golpe avisado: era el sacudón de un toque en la pantalla, y no debe
+   * fijar el lado ni la fuerza de los golpes que siguen.
+   */
+  forget() {
+    if (!this.before) return;
+    Object.assign(this, this.before);
+    this.before = null;
   }
 
   /**
@@ -62,7 +73,7 @@ export class StrokeDetector {
       : total && total.x !== null && total.x !== undefined ? [total.x || 0, total.y || 0, total.z || 0] : null;
     const gap = t - (this.lastT ?? t - 16.7);
     // el sensor estuvo parado (app en segundo plano): la velocidad que se traía ya no vale
-    if (gap > 250 || gap < 0) { this.v = [0, 0, 0]; this.brake = 0; }
+    if (gap > 250 || gap < 0) { this.v = [0, 0, 0]; this.brake = 0; this.rest = null; }
     const dt = Math.min(200, Math.max(1, gap));
     this.lastT = t;
     if (includesGravity) {
@@ -77,7 +88,7 @@ export class StrokeDetector {
     // Parte vertical de la aceleración, de -1 a 1: positiva si empuja hacia arriba (frena una
     // bajada), negativa si empuja hacia abajo (frena una subida). null si no se sabe.
     let vert = null;
-    if (raw && mag > 0) {
+    if (raw) {
       const G = 9.81;
       let up;
       if (includesGravity) {
@@ -89,7 +100,7 @@ export class StrokeDetector {
       } else {
         up = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2] - mag * mag - G * G) / (2 * G);
       }
-      if (up !== undefined) vert = Math.max(-1, Math.min(1, up / mag));
+      if (up !== undefined && mag > 0) vert = Math.max(-1, Math.min(1, up / mag));
     }
     // velocidad que se trae en contra de esta aceleración, antes de sumarla
     const against = mag > 0 ? -(x * v[0] + y * v[1] + z * v[2]) / mag : 0;
@@ -122,6 +133,7 @@ export class StrokeDetector {
     }
     if (mag < need || this.brake < this.minSpeed) return null;
     if (age < this.refractoryMs) return null;
+    this.before = { peak: this.peak, ref: this.ref, lastFire: this.lastFire, lastDir: this.lastDir, flip: this.flip };
     this.armed = false;
     this.lastFire = t;
     this.peak = mag;
