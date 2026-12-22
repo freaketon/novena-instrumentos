@@ -1,7 +1,7 @@
 import './style.css';
 import { Stage } from './stage.js';
 import { AudioEngine, ALL_FILES, outputChain } from './audio.js';
-import { ShakeDetector, STROKE } from './gestures.js';
+import { ShakeDetector, StrokeDetector } from './gestures.js';
 import { fillSocials } from './socials.js';
 import { materials } from './materials.js';
 import { FACTORIES } from './instruments/index.js';
@@ -191,7 +191,8 @@ canvas.addEventListener('pointerdown', (e) => {
     strength: 0.78 + Math.random() * 0.22,
     x: e.clientX, y: e.clientY, t: e.timeStamp, missed: !hit,
   };
-  current.hit(info.zone, info);
+  // el sacudón de un toque firme puede llegar antes que el toque: si ya sonó, no suena otra vez
+  if (!(current.shakeMode === 'golpe' && performance.now() - lastStroke < 90)) current.hit(info.zone, info);
   held.set(e.pointerId, info.zone);
   if (current.dragMove) drags.set(e.pointerId, true);
 }, { passive: false });
@@ -241,10 +242,10 @@ window.addEventListener('keydown', (e) => {
 
 // ---------- sacudir ----------
 const shaker = new ShakeDetector();
-const striker = new ShakeDetector(STROKE); // tambores: un golpe al aire
+const striker = new StrokeDetector(); // tambores: un golpe al aire
 app.shaker = shaker;
 app.striker = striker;
-let lastTouch = -1e9;
+let lastTouch = -1e9, lastStroke = -1e9;
 function onMotion(e) {
   if (!audio.ctx) return;
   const pure = e.acceleration && e.acceleration.x !== null;
@@ -256,7 +257,7 @@ function onMotion(e) {
   if (!current?.shake) return;
   if (current.shakeMode === 'golpe') {
     // un toque firme en la pantalla sacude el celular: ese sacudón no es otro golpe
-    if (hard && performance.now() - lastTouch > 160) current.shake(hard);
+    if (hard && performance.now() - lastTouch > 160) { lastStroke = performance.now(); current.shake(hard); }
   } else if (soft) current.shake(soft);
 }
 async function enableMotion() {

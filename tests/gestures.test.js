@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ShakeDetector, STROKE, ScrapeTracker, Spring, semis, pickHole, Fingering } from '../src/gestures.js';
+import { ShakeDetector, StrokeDetector, ScrapeTracker, Spring, semis, pickHole, Fingering } from '../src/gestures.js';
 import { GROUPS, SINGLES, ALL_FILES, filesOf, softClipCurve, TRIM } from '../src/audio.js';
 import { SOUNDS } from '../scripts/sounds.mjs';
 import { existsSync } from 'node:fs';
@@ -79,35 +79,47 @@ function strokes(detector, list, { seconds = 2, startMs = 110, stopMs = 60, grav
 }
 
 describe('golpe de tambor al aire', () => {
+  // el arranque dura 110 ms: la frenada empieza 110 ms después del inicio del golpe
   it('un golpe suave suena una vez, en la frenada', () => {
-    const ev = strokes(new ShakeDetector(STROKE), [[200, 7, 24]]);
+    const ev = strokes(new StrokeDetector(), [[200, 7, 24]]);
     expect(ev.length).toBe(1);
-    expect(ev[0].t).toBeGreaterThan(300); // después del arranque, que dura 110 ms
+    expect(ev[0].t).toBeGreaterThan(310);
+    expect(ev[0].t).toBeLessThan(360);
   });
 
-  it('un golpe fuerte no suena doble', () => {
-    expect(strokes(new ShakeDetector(STROKE), [[200, 16, 32]]).length).toBe(1);
-    // el detector de las maracas sí daría dos: por eso los tambores usan otro ajuste
-    expect(strokes(new ShakeDetector(), [[200, 16, 32]], { startMs: 140 }).length).toBe(2);
-  });
-
-  it('cuatro golpes seguidos dan cuatro sonidos', () => {
-    const list = [0, 1, 2, 3].map((k) => [100 + k * 400, 8, 26]);
-    expect(strokes(new ShakeDetector(STROKE), list).length).toBe(4);
-    expect(strokes(new ShakeDetector(STROKE), list, { gravity: true }).length).toBe(4);
-  });
-
-  it('el sacudón de tocar la pantalla no cuenta', () => {
-    expect(strokes(new ShakeDetector(STROKE), [[200, 0, 9]], { stopMs: 34 }).length).toBe(0);
-  });
-
-  it('la fuerza queda entre el mínimo y el máximo', () => {
-    // suena apenas se cruza el umbral, sin esperar el pico: prioriza no retrasar el golpe
-    for (const stop of [16, 28, 60]) {
-      const ev = strokes(new ShakeDetector(STROKE), [[200, 6, stop]])[0];
-      expect(ev.intensity).toBeGreaterThanOrEqual(0.35);
-      expect(ev.intensity).toBeLessThanOrEqual(1);
+  it('un golpe fuerte también suena una vez y en la frenada, no en el arranque', () => {
+    for (const startMs of [110, 180]) {
+      const ev = strokes(new StrokeDetector(), [[200, 18, 34]], { startMs });
+      expect(ev.length).toBe(1);
+      expect(ev[0].t).toBeGreaterThan(200 + startMs);
     }
+    // el detector de las maracas daría dos: por eso los tambores usan otro
+    expect(strokes(new ShakeDetector(), [[200, 18, 34]], { startMs: 180 }).length).toBe(2);
+  });
+
+  it('cuatro golpes seguidos dan cuatro sonidos, con o sin gravedad en el dato', () => {
+    const list = [0, 1, 2, 3].map((k) => [100 + k * 400, 8, 26]);
+    expect(strokes(new StrokeDetector(), list).length).toBe(4);
+    expect(strokes(new StrokeDetector(), list, { gravity: true }).length).toBe(4);
+  });
+
+  it('golpes hacia el mismo lado no alternan; ida y vuelta sí', () => {
+    const same = strokes(new StrokeDetector(), [0, 1, 2].map((k) => [100 + k * 400, 8, 26]));
+    expect(new Set(same.map((e) => e.dir)).size).toBe(1);
+    const both = shake(new StrokeDetector(), { hz: 2.5, amp: 22, seconds: 2 });
+    expect(both.length).toBeGreaterThanOrEqual(8); // 2,5 Hz x 2 s = 10 extremos, el primero es arranque
+    for (let i = 1; i < both.length; i++) expect(both[i].dir).toBe(-both[i - 1].dir);
+  });
+
+  it('un movimiento suave o el sacudón de tocar la pantalla no cuentan', () => {
+    expect(strokes(new StrokeDetector(), [[200, 4, 9]], { stopMs: 34 }).length).toBe(0);
+    expect(shake(new StrokeDetector(), { hz: 1.5, amp: 8, seconds: 2 }).length).toBe(0);
+  });
+
+  it('más fuerte suena más fuerte', () => {
+    const soft = strokes(new StrokeDetector(), [[200, 6, 16]])[0];
+    const hard = strokes(new StrokeDetector(), [[200, 16, 40]])[0];
+    expect(hard.intensity).toBeGreaterThan(soft.intensity + 0.1);
   });
 });
 

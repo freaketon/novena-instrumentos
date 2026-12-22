@@ -43,7 +43,8 @@ export function outputChain(c, { drive = DRIVE, lowCut = 70 } = {}) {
   input.gain.value = drive / SPAN;
   // lo que hay por debajo no suena en un celular y solo le quita margen al tope
   const hp = c.createBiquadFilter();
-  hp.type = 'highpass'; hp.frequency.value = lowCut; hp.Q.value = 0.7;
+  hp.type = 'highpass'; hp.frequency.value = lowCut;
+  hp.Q.value = -3; // en este filtro Q va en dB: -3 dB es la caída sin resalte
   const shaper = c.createWaveShaper();
   shaper.curve = softClipCurve();
   shaper.oversample = '2x';

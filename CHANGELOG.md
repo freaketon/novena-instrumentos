@@ -13,10 +13,10 @@ Qué cambió:
   (`TRIM` en `src/audio.js`), porque su sonido es grave y el parlante de un celular casi no
   lo reproduce; al apretarlos salen armónicos que sí se oyen.
 - **Tambores al aire.** Tamborcito, caja, congas y tambora suenan con un golpe al aire del
-  celular. Usan un ajuste propio del detector (`STROKE` en `src/gestures.js`): umbral más
-  alto y pausa más larga que las maracas, para que un golpe suene una vez. En las congas la
-  ida suena la conga y la vuelta la tumba. El sacudón de un toque en la pantalla no cuenta
-  como golpe. Si el celular negó el permiso de movimiento, el botón «Activar sacudida»
+  celular. Tienen su propio detector (`StrokeDetector` en `src/gestures.js`): un golpe es un
+  arranque y una frenada seca, y el tambor suena solo en la frenada, que es donde la mano
+  siente el golpe. En las congas la ida suena la conga y la vuelta la tumba. El sacudón de
+  un toque en la pantalla no cuenta como otro golpe, llegue antes o después del toque. Si el celular negó el permiso de movimiento, el botón «Activar sacudida»
   aparece también en los tambores.
 
 Medición, grabando la salida real de la app en Edge antes y después (sonoridad momentánea
@@ -37,8 +37,8 @@ pico verdadero no pasa de 0 dBTP ni en un redoble denso de tambora, congas y pan
 retardo de la cadena final bajó de 6 ms a 2,7 ms. Una comparación con el oído automático
 (earshot) reconoce congas, tambora y flauta como el mismo sonido, más fuerte.
 
-Validación: 28 pruebas automáticas, con trazas de golpes al aire (suave, fuerte, cuatro
-seguidos, sacudón de un toque). En el navegador, con movimiento simulado: cada tambor da un
+Validación: 29 pruebas automáticas, con trazas de golpes al aire (suave, fuerte, cuatro
+seguidos, ida y vuelta, sacudón de un toque). En el navegador, con movimiento simulado: cada tambor da un
 sonido por golpe, las congas alternan, el toque seguido de su sacudón suena una vez, las
 maracas siguen igual y la flauta no responde al movimiento. Las demás pruebas dan lo mismo
 que antes.
@@ -46,6 +46,12 @@ que antes.
 Sin comprobar: nadie ha escuchado el resultado. Qué tan fuerte suena de verdad, si el
 recorte se nota como distorsión y si el golpe al aire se siente natural solo se sabe en un
 celular real. El umbral del golpe se eligió sin sensor real y puede necesitar ajuste.
+
+Revisión independiente (otro modelo, solo lectura): cuatro hallazgos, todos corregidos.
+Con un golpe fuerte el tambor sonaba en el arranque, unos 100 ms antes de la frenada; el
+detector se rehízo para que suene solo en la frenada. El sacudón de un toque podía llegar
+antes que el toque y sonar doble. El corte de graves tenía un resalte de 1,7 dB cerca de
+80 Hz por la unidad del parámetro Q. Una prueba de fuerza no medía la fuerza.
 
 Publicación: sin publicar. Está en la rama `volumen-y-golpe`.
 

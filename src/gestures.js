@@ -6,11 +6,64 @@
  * las semillas chocan una vez al ir y otra al volver.
  */
 /**
- * Ajuste del detector para tambores: un golpe al aire con el celular. El umbral es más alto
- * que el de una maraca, para que cuente la frenada seca del golpe y no el arranque del
- * movimiento, y la pausa más larga, para que arranque y frenada no suenen como dos golpes.
+ * Golpe de tambor al aire. Un golpe tiene dos empujones: el arranque del movimiento hacia
+ * un lado y la frenada seca hacia el otro. El tambor debe sonar en la frenada, que es donde
+ * la mano siente el golpe, así que solo cuenta un empujón fuerte que viene justo después
+ * de otro en sentido contrario. El arranque nunca suena, por fuerte que sea.
  */
-export const STROKE = { threshold: 12, refractoryMs: 170, maxAccel: 42 };
+export class StrokeDetector {
+  constructor({ threshold = 12, track = 3.5, refractoryMs = 150, windowMs = 400, maxAccel = 42 } = {}) {
+    Object.assign(this, { threshold, track, refractoryMs, windowMs, maxAccel });
+    this.gravity = [0, 0, 0];
+    this.cur = null;  // empujón en curso: { dir, t, peak, fired }
+    this.prev = null; // el anterior, en sentido contrario
+    this.lastFire = -Infinity;
+    this.lastDir = null;
+    this.flip = 1;
+  }
+
+  /** Mismos datos que ShakeDetector.feed. Devuelve null o { intensity, dir }. */
+  feed(a, t, includesGravity = false) {
+    let x = a.x || 0, y = a.y || 0, z = a.z || 0;
+    if (includesGravity) {
+      const dt = Math.min(200, Math.max(1, t - (this.lastT ?? t - 16.7)));
+      this.lastT = t;
+      const k = Math.exp(-dt / 160);
+      if (!this.primed) { this.gravity = [x, y, z]; this.primed = true; }
+      this.gravity[0] = k * this.gravity[0] + (1 - k) * x;
+      this.gravity[1] = k * this.gravity[1] + (1 - k) * y;
+      this.gravity[2] = k * this.gravity[2] + (1 - k) * z;
+      x -= this.gravity[0]; y -= this.gravity[1]; z -= this.gravity[2];
+    }
+    const mag = Math.hypot(x, y, z);
+    if (mag < this.track) {
+      // quieto un rato: lo que venga después es un movimiento nuevo
+      if (this.cur && t - this.cur.t > this.windowMs) { this.cur = null; this.prev = null; }
+      return null;
+    }
+    const dir = [x / mag, y / mag, z / mag];
+    const c = this.cur;
+    if (!c) this.cur = { dir, t, peak: mag, fired: false };
+    else if (dir[0] * c.dir[0] + dir[1] * c.dir[1] + dir[2] * c.dir[2] < 0) {
+      this.prev = c;
+      this.cur = { dir, t, peak: mag, fired: false };
+    } else { c.t = t; c.peak = Math.max(c.peak, mag); }
+
+    const now = this.cur;
+    if (mag < this.threshold || now.fired) return null;
+    if (!this.prev || t - this.prev.t > this.windowMs) return null; // es el arranque, no la frenada
+    if (t - this.lastFire < this.refractoryMs) return null;
+    now.fired = true;
+    this.lastFire = t;
+    const d = this.lastDir;
+    if (d && dir[0] * d[0] + dir[1] * d[1] + dir[2] * d[2] < 0) this.flip = -this.flip;
+    this.lastDir = dir;
+    // suena al cruzar el umbral, sin esperar el pico; la fuerza se estima también por el arranque
+    const force = Math.max(mag, this.prev.peak * 1.6);
+    const intensity = Math.min(1, Math.max(0, (force - this.threshold) / (this.maxAccel - this.threshold)));
+    return { intensity: 0.35 + 0.65 * intensity, dir: this.flip };
+  }
+}
 
 export class ShakeDetector {
   constructor({ threshold = 7, refractoryMs = 55, maxAccel = 32 } = {}) {
